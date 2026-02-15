@@ -1,3 +1,5 @@
 spring:
   application:
     name: airbnb
+server:
+  port: 8005
