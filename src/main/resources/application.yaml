@@ -1,5 +1,13 @@
 spring:
   application:
     name: airbnb
+  datasource:
+    url: jdbc:postgresql://localhost:5432/hotelDB
+    username: ${HOTEL_DB_USERNAME}
+    password: ${HOTEL_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    enabled: true
 server:
   port: 8005
