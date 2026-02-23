@@ -4,6 +4,7 @@ import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Gender;
 import com.clone.airbnb.enums.Roles;
 import jakarta.transaction.Transactional;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
@@ -14,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,16 +29,7 @@ public class UserRepositoryTest {
     @Test
     void shouldSaveNewValidUser() {
         assertThat(userRepository.findAll().isEmpty());
-        UserEntity newUser = new UserEntity(
-                "John",
-                "Doe",
-                LocalDate.of(2022, 01, 02),
-                Gender.M,
-                "jhon.doe@example.com",
-                "testPassword@123",
-                Instant.now().toString(),
-                Set.of(Roles.USER, Roles.ADMIN)
-        );
+        UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
         userRepository.save(newUser);
         Assertions.assertEquals(1, userRepository.findAll().toArray().length);
         Assertions.assertEquals("jhon.doe@example.com", userRepository.findAll().getFirst().getUsername());
@@ -45,31 +38,13 @@ public class UserRepositoryTest {
     @Test
     void shouldNotSaveInvalidUser() {
         assertThat(userRepository.findAll().isEmpty());
-        UserEntity newUser = new UserEntity(
-                "John",
-                "Doe",
-                LocalDate.of(2022, 01, 02),
-                Gender.M,
-                null,
-                "testPassword@123",
-                Instant.now().toString(),
-                Set.of(Roles.USER, Roles.ADMIN)
-        );
+        UserEntity newUser = getUserEntity(null, "testPassword@123");
         Assertions.assertThrows(DataIntegrityViolationException.class, () -> userRepository.save(newUser));
     }
 
     @Test
     void findsExistingUserById() {
-        UserEntity newUser = new UserEntity(
-                "John",
-                "Doe",
-                LocalDate.of(2022, 01, 02),
-                Gender.M,
-                "jhon.doe@example.com",
-                "testPassword@123",
-                Instant.now().toString(),
-                Set.of(Roles.USER, Roles.ADMIN)
-        );
+        UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
 
         UserEntity savedUser = userRepository.save(newUser);
         //first user always has ID 1L
@@ -80,16 +55,7 @@ public class UserRepositoryTest {
 
     @Test
     void returnsNoUserIfMatchingUserDoesNotExist() {
-        UserEntity newUser = new UserEntity(
-                "John",
-                "Doe",
-                LocalDate.of(2022, 01, 02),
-                Gender.M,
-                "jhon.doe@example.com",
-                "testPassword@123",
-                Instant.now().toString(),
-                Set.of(Roles.USER, Roles.ADMIN)
-        );
+        UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
 
         userRepository.save(newUser);
         UserEntity foundUser = userRepository.findById(2L).orElse(null);
@@ -98,16 +64,7 @@ public class UserRepositoryTest {
 
     @Test
     void findsUserByEmail() {
-        UserEntity newUser = new UserEntity(
-                "John",
-                "Doe",
-                LocalDate.of(2022, 01, 02),
-                Gender.M,
-                "jhon.doe@example.com",
-                "testPassword@123",
-                Instant.now().toString(),
-                Set.of(Roles.USER, Roles.ADMIN)
-        );
+        UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
 
         userRepository.save(newUser);
         UserEntity foundUser = userRepository.findByEmail("jhon.doe@example.com").orElse(null);
@@ -117,20 +74,47 @@ public class UserRepositoryTest {
 
     @Test
     void findsNoUserWhenNoUserWithMatchingEmailExists() {
-        UserEntity newUser = new UserEntity(
-                "John",
-                "Doe",
-                LocalDate.of(2022, 01, 02),
-                Gender.M,
-                "jhon.doe@example.com",
-                "testPassword@123",
-                Instant.now().toString(),
-                Set.of(Roles.USER, Roles.ADMIN)
-        );
+        UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
 
         userRepository.save(newUser);
         UserEntity foundUser = userRepository.findByEmail("testUser@example.com").orElse(null);
         Assertions.assertNull(foundUser);
+    }
+
+    @Test
+    void deletesExistingUser() {
+        UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
+        userRepository.save(newUser);
+        UserEntity foundUser = userRepository.findByEmail("jhon.doe@example.com").orElse(null);
+        Assertions.assertNotNull(foundUser); // user exists
+        userRepository.deleteById(foundUser.getId()); // delete the found user
+        UserEntity foundUserAfterDeletion = userRepository.findByEmail("jhon.doe@example.com").orElse(null);
+        Assertions.assertNull(foundUserAfterDeletion);
+    }
+
+    @Test
+    void updatesExistingUser() {
+        UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
+        UserEntity savedUser = userRepository.save(newUser);
+        Assertions.assertEquals("testPassword@123", savedUser.getPassword());
+
+        UserEntity updatedUser = getUserEntity("jhon.doe@example.com", "testPassword@456");
+        updatedUser.setId(savedUser.getId());
+        userRepository.save(updatedUser);
+        Assertions.assertEquals("testPassword@456", savedUser.getPassword());
+    }
+
+    private static @NonNull UserEntity getUserEntity(String mail, String password) {
+        return new UserEntity(
+                "John",
+                "Doe",
+                LocalDate.of(2022, 01, 02),
+                Gender.M,
+                mail,
+                password,
+                Instant.now().toString(),
+                new HashSet<>(Set.of(Roles.USER, Roles.ADMIN))
+        );
     }
 
 

@@ -4,6 +4,7 @@ import com.clone.airbnb.enums.Gender;
 import com.clone.airbnb.enums.Roles;
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.Setter;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -18,6 +19,7 @@ import java.util.stream.Collectors;
 public class UserEntity implements UserDetails {
 
     @Getter
+    @Setter
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
