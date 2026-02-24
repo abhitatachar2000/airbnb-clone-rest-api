@@ -54,8 +54,8 @@ public class UserEntity implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        Set<Roles> grantedRoels = getRoles();
-        return grantedRoels.stream()
+        Set<Roles> grantedRoles = getRoles();
+        return grantedRoles.stream()
                 .map(role -> new SimpleGrantedAuthority(
                         String.format("ROLE_%s", role))).collect(Collectors.toSet()
                 );
