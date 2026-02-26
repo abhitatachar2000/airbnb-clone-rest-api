@@ -3,13 +3,15 @@ package com.clone.airbnb.repositories;
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Gender;
 import com.clone.airbnb.enums.Roles;
-import jakarta.transaction.Transactional;
+import com.clone.airbnb.utils.AbstractPostgresContainerTest;
 import org.jspecify.annotations.NonNull;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.liquibase.autoconfigure.LiquibaseAutoConfiguration;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -22,7 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @ActiveProfiles("test")
 @DataJpaTest
-public class UserRepositoryTest {
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(LiquibaseAutoConfiguration.class)
+public class UserRepositoryTest extends AbstractPostgresContainerTest {
     @Autowired
     public UserRepository userRepository;
 
@@ -36,18 +40,30 @@ public class UserRepositoryTest {
     }
 
     @Test
-    void shouldNotSaveInvalidUser() {
+    void shouldNotSaveUserWithInvalidFieldValues() {
         assertThat(userRepository.findAll().isEmpty());
-        UserEntity newUser = getUserEntity(null, "testPassword@123");
+        UserEntity newUser = getUserEntity(null, null);
+        Assertions.assertThrows(DataIntegrityViolationException.class, () -> userRepository.save(newUser));
+    }
+
+    @Test
+    void shouldNotSaveUserWithInvalidEmailAddress() {
+        assertThat(userRepository.findAll().isEmpty());
+        UserEntity newUser = getUserEntity("invalidEmailAddress", "testPassword@123");
+        Assertions.assertThrows(DataIntegrityViolationException.class, () -> userRepository.save(newUser));
+    }
+
+    @Test
+    void shouldNotSaveUserWithInvaidPassword() {
+        assertThat(userRepository.findAll().isEmpty());
+        UserEntity newUser = getUserEntity("jhon.doe@example.com", "test@123");
         Assertions.assertThrows(DataIntegrityViolationException.class, () -> userRepository.save(newUser));
     }
 
     @Test
     void findsExistingUserById() {
         UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
-
         UserEntity savedUser = userRepository.save(newUser);
-        //first user always has ID 1L
         UserEntity foundUser = userRepository.findById(savedUser.getId()).orElse(null);
         Assertions.assertNotNull(foundUser);
         Assertions.assertEquals("jhon.doe@example.com", foundUser.getUsername());
@@ -56,16 +72,14 @@ public class UserRepositoryTest {
     @Test
     void returnsNoUserIfMatchingUserDoesNotExist() {
         UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
-
         userRepository.save(newUser);
-        UserEntity foundUser = userRepository.findById(2L).orElse(null);
+        UserEntity foundUser = userRepository.findById(9999L).orElse(null);
         Assertions.assertNull(foundUser);
     }
 
     @Test
     void findsUserByEmail() {
         UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
-
         userRepository.save(newUser);
         UserEntity foundUser = userRepository.findByEmail("jhon.doe@example.com").orElse(null);
         Assertions.assertNotNull(foundUser);
@@ -75,7 +89,6 @@ public class UserRepositoryTest {
     @Test
     void findsNoUserWhenNoUserWithMatchingEmailExists() {
         UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
-
         userRepository.save(newUser);
         UserEntity foundUser = userRepository.findByEmail("testUser@example.com").orElse(null);
         Assertions.assertNull(foundUser);
@@ -104,6 +117,8 @@ public class UserRepositoryTest {
         Assertions.assertEquals("testPassword@456", savedUser.getPassword());
     }
 
+    // Handling of deletion and updation of non-existing users should be handled at the application layer based on weather or not matching user exists.
+
     private static @NonNull UserEntity getUserEntity(String mail, String password) {
         return new UserEntity(
                 "John",
@@ -116,6 +131,4 @@ public class UserRepositoryTest {
                 new HashSet<>(Set.of(Roles.USER, Roles.ADMIN))
         );
     }
-
-
 }
