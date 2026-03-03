@@ -46,12 +46,13 @@ public class UserEntity implements UserDetails {
     @Column(name = "gender", nullable = false)
     private Gender gender;
 
-    @Getter
+    // not using a separate getter here since there is already getUsername() returning this value.
     @Setter
     @Column(name = "email", nullable = false, unique = true)
     private String email;
 
     @Setter
+    @Getter
     @Column(name = "password", nullable = false)
     private String password;
 
