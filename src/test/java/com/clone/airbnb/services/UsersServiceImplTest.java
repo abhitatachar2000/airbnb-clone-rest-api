@@ -29,19 +29,19 @@ import com.clone.airbnb.repositories.UserRepository;
 
 
 @ExtendWith(MockitoExtension.class)
-public class UsersServiceTest {
+public class UsersServiceImplTest {
     @Mock
     private UserRepository userRepository;
 
     @InjectMocks
-    private UsersService usersService;
+    private UsersServiceImpl usersServiceImpl;
 
     @Test
     public void newUserIsCreatedSuccessfully(){
         UserEntity newUser = getUserEntity("john.doe@example.com", "TestPassword@123");
         newUser.setId(1L);
         when(userRepository.save(any(UserEntity.class))).thenReturn(newUser);
-        UserEntity savedUser = usersService.addNewUser(newUser);
+        UserEntity savedUser = usersServiceImpl.addNewUser(newUser);
         Assertions.assertNotNull(savedUser);
         Assertions.assertEquals(newUser.getId(), savedUser.getId());
     }
@@ -50,18 +50,18 @@ public class UsersServiceTest {
     public void throwsUserCreationExceptionWhenUserCreationFails() {
         UserEntity invalidUser = getUserEntity("invalidUserEmail", "TestPassword@123");
         when(userRepository.save(any(UserEntity.class))).thenThrow(DataIntegrityViolationException.class);
-        Assertions.assertThrows(UserCreationException.class, () -> usersService.addNewUser(invalidUser));
+        Assertions.assertThrows(UserCreationException.class, () -> usersServiceImpl.addNewUser(invalidUser));
     }
 
     @Test
     public void throwsUserFetchExceptionWhenInvalidEmailIsUsedForSearch() {
-        Assertions.assertThrows(UserFetchException.class, () -> usersService.findUserByEmail("invalidEmailAddress"));
+        Assertions.assertThrows(UserFetchException.class, () -> usersServiceImpl.findUserByEmail("invalidEmailAddress"));
     }
 
     @Test
     public void returnsAnEmptyObjectIfNoUserIsFound() {
         when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.empty());
-        UserEntity foundUser = usersService.findUserByEmail("testUser@example.com").orElse(null);
+        UserEntity foundUser = usersServiceImpl.findUserByEmail("testUser@example.com").orElse(null);
         Assertions.assertNull(foundUser);
     }
 
@@ -70,7 +70,7 @@ public class UsersServiceTest {
         UserEntity foundUser = getUserEntity("johnDoe@example.com", "TestPassword@123");
         foundUser.setId(1L);
         when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(foundUser));
-        UserEntity returnedUser = usersService.findUserByEmail("johnDoe@example.com").orElse(null);
+        UserEntity returnedUser = usersServiceImpl.findUserByEmail("johnDoe@example.com").orElse(null);
         Assertions.assertNotNull(returnedUser);
         Assertions.assertEquals(1L, returnedUser.getId());
         Assertions.assertEquals("johnDoe@example.com", returnedUser.getUsername());
@@ -86,7 +86,7 @@ public class UsersServiceTest {
         when(userRepository.findByEmail("old.email@example.com")).thenReturn(Optional.of(existingUser));
         when(userRepository.save(any(UserEntity.class))).thenReturn(updatedUser);
         
-        UserEntity result = usersService.updateUserEmail("old.email@example.com", "new.email@example.com");
+        UserEntity result = usersServiceImpl.updateUserEmail("old.email@example.com", "new.email@example.com");
         Assertions.assertNotNull(result);
         Assertions.assertEquals("new.email@example.com", result.getUsername());
     }
@@ -94,20 +94,20 @@ public class UsersServiceTest {
     @Test
     public void throwsUserUpdateExceptionWhenExistingEmailIsInvalid() {
         Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersService.updateUserEmail("invalidEmail", "new.email@example.com"));
+            () -> usersServiceImpl.updateUserEmail("invalidEmail", "new.email@example.com"));
     }
 
     @Test
     public void throwsUserUpdateExceptionWhenNewEmailIsInvalid() {
         Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersService.updateUserEmail("old.email@example.com", "invalidEmail"));
+            () -> usersServiceImpl.updateUserEmail("old.email@example.com", "invalidEmail"));
     }
 
     @Test
     public void throwsUserUpdateExceptionWhenUserDoesNotExistForEmailUpdate() {
         when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
         Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersService.updateUserEmail("nonexistent@example.com", "new.email@example.com"));
+            () -> usersServiceImpl.updateUserEmail("nonexistent@example.com", "new.email@example.com"));
     }
 
     @Test
@@ -119,7 +119,7 @@ public class UsersServiceTest {
         when(userRepository.save(any(UserEntity.class))).thenThrow(DataIntegrityViolationException.class);
         
         Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersService.updateUserEmail("old.email@example.com", "new.email@example.com"));
+            () -> usersServiceImpl.updateUserEmail("old.email@example.com", "new.email@example.com"));
     }
 
     @Test
@@ -132,7 +132,7 @@ public class UsersServiceTest {
         when(userRepository.findByEmail("john.doe@example.com")).thenReturn(Optional.of(existingUser));
         when(userRepository.save(any(UserEntity.class))).thenReturn(updatedUser);
         
-        UserEntity result = usersService.updateUserPassword("john.doe@example.com", "NewPassword@456");
+        UserEntity result = usersServiceImpl.updateUserPassword("john.doe@example.com", "NewPassword@456");
         Assertions.assertNotNull(result);
         Assertions.assertEquals("NewPassword@456", result.getPassword());
     }
@@ -140,14 +140,14 @@ public class UsersServiceTest {
     @Test
     public void throwsUserUpdateExceptionWhenPasswordEmailIsInvalid() {
         Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersService.updateUserPassword("invalidEmail", "NewPassword@123"));
+            () -> usersServiceImpl.updateUserPassword("invalidEmail", "NewPassword@123"));
     }
 
     @Test
     public void throwsUserUpdateExceptionWhenUserDoesNotExistForPasswordUpdate() {
         when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
         Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersService.updateUserPassword("nonexistent@example.com", "NewPassword@123"));
+            () -> usersServiceImpl.updateUserPassword("nonexistent@example.com", "NewPassword@123"));
     }
 
     @Test
@@ -158,7 +158,7 @@ public class UsersServiceTest {
         when(userRepository.findByEmail("john.doe@example.com")).thenReturn(Optional.of(existingUser));
         
         Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersService.updateUserPassword("john.doe@example.com", "SamePassword@123"));
+            () -> usersServiceImpl.updateUserPassword("john.doe@example.com", "SamePassword@123"));
     }
 
     @Test
@@ -170,7 +170,7 @@ public class UsersServiceTest {
         when(userRepository.save(any(UserEntity.class))).thenThrow(RuntimeException.class);
         
         Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersService.updateUserPassword("john.doe@example.com", "NewPassword@456"));
+            () -> usersServiceImpl.updateUserPassword("john.doe@example.com", "NewPassword@456"));
     }
 
     @Test
@@ -180,20 +180,20 @@ public class UsersServiceTest {
         
         when(userRepository.findByEmail("john.doe@example.com")).thenReturn(Optional.of(userToDelete));
         
-        Assertions.assertDoesNotThrow(() -> usersService.deleteUser("john.doe@example.com"));
+        Assertions.assertDoesNotThrow(() -> usersServiceImpl.deleteUser("john.doe@example.com"));
     }
 
     @Test
     public void throwsUserDeletionExceptionWhenEmailIsInvalid() {
         Assertions.assertThrows(UserDeletionException.class, 
-            () -> usersService.deleteUser("invalidEmail"));
+            () -> usersServiceImpl.deleteUser("invalidEmail"));
     }
 
     @Test
     public void throwsUserDeletionExceptionWhenUserDoesNotExistForDeletion() {
         when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
         Assertions.assertThrows(UserDeletionException.class, 
-            () -> usersService.deleteUser("nonexistent@example.com"));
+            () -> usersServiceImpl.deleteUser("nonexistent@example.com"));
     }
 
     @Test
@@ -205,7 +205,7 @@ public class UsersServiceTest {
         doThrow(new RuntimeException()).when(userRepository).deleteById(1L);
         
         Assertions.assertThrows(UserDeletionException.class, 
-            () -> usersService.deleteUser("john.doe@example.com"));
+            () -> usersServiceImpl.deleteUser("john.doe@example.com"));
     }
 
     private static @NonNull UserEntity getUserEntity(String mail, String password) {
