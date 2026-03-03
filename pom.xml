@@ -30,6 +30,7 @@
 		<java.version>25</java.version>
 		<liquibase.version>5.0.1</liquibase.version>
 		<jakarta.version>3.2.0</jakarta.version>
+		<mockito.version>5.22.0</mockito.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -90,13 +91,6 @@
 			<version>${jakarta.version}</version>
 		</dependency>
 
-		<!-- H2 -->
-		<dependency>
-			<groupId>com.h2database</groupId>
-			<artifactId>h2</artifactId>
-			<scope>test</scope>
-		</dependency>
-
 		<!-- postgres -->
 		<dependency>
 			<groupId>org.postgresql</groupId>
@@ -122,6 +116,14 @@
 		<dependency>
 			<groupId>org.testcontainers</groupId>
 			<artifactId>testcontainers-junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+
+		<!-- mockito -->
+		<dependency>
+			<groupId>org.mockito</groupId>
+			<artifactId>mockito-core</artifactId>
+			<version>${mockito.version}</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
