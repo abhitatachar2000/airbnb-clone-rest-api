@@ -1,23 +1,26 @@
 package com.clone.airbnb.services;
 
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.clone.airbnb.exceptions.users.UserDeletionException;
 import com.clone.airbnb.exceptions.users.UserFetchException;
 import com.clone.airbnb.exceptions.users.UserUpdateException;
 import com.clone.airbnb.repositories.UserRepository;
-import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
+import com.clone.airbnb.services.interfaces.UserServiceInterface;
 
-import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class UsersService {
+public class UsersServiceImpl implements UserServiceInterface {
     private final UserRepository userRepository;
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
