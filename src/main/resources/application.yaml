@@ -9,5 +9,8 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     enabled: true
+
+security:
+  jwtSecretKey: ${ABNB_JWT_SECRET}
 server:
   port: 8005

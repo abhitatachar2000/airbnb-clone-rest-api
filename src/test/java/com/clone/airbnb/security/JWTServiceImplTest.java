@@ -1,0 +1,160 @@
+package com.clone.airbnb.security;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.jspecify.annotations.NonNull;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.clone.airbnb.entities.UserEntity;
+import com.clone.airbnb.enums.Gender;
+import com.clone.airbnb.enums.Roles;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+
+@ExtendWith(MockitoExtension.class)
+public class JWTServiceImplTest {
+
+    @InjectMocks
+    private JWTServiceImpl jwtService;
+
+    @Mock
+    private UserEntity userEntity;
+
+    @Test
+    void generatesAccessTokenAsExpected() {
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(1L);
+
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "this-is-a-very-secure-test-secret-key-123456" );
+
+        String obtainedAccessToken = jwtService.getAccessToken(testUser);
+
+        // assert token structure
+        Assertions.assertNotNull(obtainedAccessToken);
+        Assertions.assertEquals(3, obtainedAccessToken.split("\\.").length);
+
+        Claims tokenClaims = decodeJwt(obtainedAccessToken);
+
+        Date issuedAt = tokenClaims.getIssuedAt();
+        Date expiration = tokenClaims.getExpiration();
+        Long subject = Long.valueOf(tokenClaims.getSubject());
+        String email = tokenClaims.get("email").toString();
+        HashSet roles = (HashSet) tokenClaims.get("roles", List.class)
+                .stream()
+                .map(role -> Roles.valueOf((String) role))
+                .collect(Collectors.toSet());
+
+        Assertions.assertEquals(testUser.getId(), subject);
+        Assertions.assertEquals(testUser.getUsername(), email);
+        Assertions.assertEquals(testUser.getRoles(), roles);
+        Assertions.assertTrue(expiration.after(issuedAt));
+
+        // <2000 because I am maintaining a buffer here and exact time check did not work
+        long diffMillis = expiration.getTime() - issuedAt.getTime();
+        long expectedMillis = 1000 * 60 * 10;
+        Assertions.assertTrue(Math.abs(diffMillis - expectedMillis) < 2000);
+    }
+
+    @Test
+    void generatesAccessTokenThrowsExceptionWhenInvalidSecret() {
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", null);
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(1L);
+        Assertions.assertThrows(RuntimeException.class, () -> jwtService.getAccessToken(testUser));
+    }
+
+    @Test
+    void generatesRefreshTokenAsExpected() {
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(1L);
+
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "this-is-a-very-secure-test-secret-key-123456" );
+
+        String obtainedRefreshToken = jwtService.getRefreshToken(testUser);
+        Assertions.assertNotNull(obtainedRefreshToken);
+        Assertions.assertEquals(3, obtainedRefreshToken.split("\\.").length);
+
+        Claims tokenClaims = decodeJwt(obtainedRefreshToken);
+        Long subject = Long.valueOf(tokenClaims.getSubject());
+
+        Date issuedAt = tokenClaims.getIssuedAt();
+        Date expiration = tokenClaims.getExpiration();
+
+        Assertions.assertEquals(testUser.getId(), subject);
+        Assertions.assertTrue(expiration.after(issuedAt));
+
+        long diffMillis = expiration.getTime() - issuedAt.getTime();
+        long expectedMillis = 1000 * 60 * 60 * 24;
+
+        Assertions.assertTrue(Math.abs(diffMillis - expectedMillis) < 2000);
+    }
+
+    @Test
+    void generatesRefreshTokenThrowsExceptionWhenInvalidSecret() {
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", null);
+        testUser.setId(1L);
+        Assertions.assertThrows(RuntimeException.class, () -> jwtService.getRefreshToken(testUser));
+    }
+
+    @Test
+    void returnsIdFromValidJwtToken() {
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(1L);
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
+                "this-is-a-very-secure-test-secret-key-123456" );
+        String obtainedToken = jwtService.getAccessToken(testUser);
+        Long obtainedID = jwtService.getUserIDFromJwtToken(obtainedToken);
+        Assertions.assertEquals(testUser.getId(), obtainedID);
+    }
+
+    @Test
+    void throwsExceptionIfObtainingIdFromTokenFails() {
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(1L);
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
+                "this-is-a-very-secure-test-secret-key-123456" );
+        String obtainedToken = jwtService.getAccessToken(testUser);
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
+                null );
+        Assertions.assertThrows(RuntimeException.class, () -> jwtService.getUserIDFromJwtToken(obtainedToken));
+    }
+
+    private Claims decodeJwt(String token) {
+        Claims claims = Jwts.parser()
+                            .verifyWith(jwtService.getSigningKey())
+                            .build()
+                            .parseSignedClaims(token)
+                            .getPayload();
+
+        return claims;
+
+    }
+
+    private static @NonNull UserEntity getUserEntity(String mail, String password) {
+        return new UserEntity(
+                "John",
+                "Doe",
+                LocalDate.of(2022, 01, 02),
+                Gender.M,
+                mail,
+                password,
+                Instant.now().toString(),
+                new HashSet<>(Set.of(Roles.USER, Roles.ADMIN))
+        );
+    }
+}

@@ -4,8 +4,12 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import com.clone.airbnb.entities.UserEntity;
@@ -20,10 +24,11 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class UsersServiceImpl implements UserServiceInterface {
+public class UsersServiceImpl implements UserServiceInterface, UserDetailsService {
     private final UserRepository userRepository;
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
+    @Override
     public UserEntity addNewUser(UserEntity newUser) throws UserCreationException {
         try {
             UserEntity savedUser = userRepository.save(newUser);
@@ -35,6 +40,21 @@ public class UsersServiceImpl implements UserServiceInterface {
         }
     }
 
+    @Override
+    public Optional<UserEntity> findUserById(Long id) throws UserFetchException {
+        try {
+            return userRepository.findById(id);
+        } catch (Exception e) {
+            logger.error(String.format("Could not find user with id %s. The following error occurred: %s",
+                    id,
+                    e.getMessage()), e);
+            throw new UserFetchException(String.format("Could not find user with id %s. The following error occurred: %s",
+                    id,
+                    e.getMessage()));
+        }
+    }
+
+    @Override
     public Optional<UserEntity> findUserByEmail(String email) throws UserFetchException {
         try {
             if (!isValidEmail(email)) {
@@ -51,6 +71,7 @@ public class UsersServiceImpl implements UserServiceInterface {
         }
     }
 
+    @Override
     public UserEntity updateUserEmail(String existingEmail, String updatedEmail)
             throws UserUpdateException {
         try {
@@ -74,6 +95,7 @@ public class UsersServiceImpl implements UserServiceInterface {
         }
     }
 
+    @Override
     public UserEntity updateUserPassword(String email, String newPassword)
         throws UserUpdateException {
         try {
@@ -98,6 +120,7 @@ public class UsersServiceImpl implements UserServiceInterface {
         }
     }
 
+    @Override
     public void deleteUser(String email) throws UserDeletionException {
         try {
             if (!isValidEmail(email)) {
@@ -114,6 +137,18 @@ public class UsersServiceImpl implements UserServiceInterface {
             throw new UserDeletionException(
                     String.format("Deleting %s user failed. The following error occurred %s.", email, e.getMessage())
             );
+        }
+    }
+
+    @Override
+    public UserDetails loadUserByUsername(@NonNull String username) throws UsernameNotFoundException {
+        try {
+            return findUserByEmail(username).orElseThrow(() -> new RuntimeException(String.format(
+                    "User with username %s not found", username
+            )));
+        } catch (Exception exp) {
+            throw new UsernameNotFoundException(String.format("Could not load user, following error occurred: %s",
+                   exp.getMessage()));
         }
     }
 

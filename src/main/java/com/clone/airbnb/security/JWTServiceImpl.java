@@ -1,0 +1,83 @@
+package com.clone.airbnb.security;
+
+import com.clone.airbnb.entities.UserEntity;
+import com.clone.airbnb.security.interfaces.JWTService;
+import io.jsonwebtoken.Claims;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+
+@Service
+public class JWTServiceImpl implements JWTService {
+
+    @Value("security.jwtSecretKey")
+    private String jwtSecretKey;
+
+    private final Logger logger = LoggerFactory.getLogger(getClass());
+
+    public SecretKey getSigningKey() {
+        return Keys.hmacShaKeyFor(jwtSecretKey.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Override
+    public String getAccessToken(UserEntity userEntity) {
+        try {
+            return Jwts.builder()
+                    .subject(userEntity.getId().toString())
+                    .claim("email", userEntity.getUsername())
+                    .claim("roles", userEntity.getRoles())
+                    .issuedAt(new Date())
+                    .expiration(new Date(System.currentTimeMillis() + 1000 * 60 * 10)) // access token expires in 10 mins
+                    .signWith(getSigningKey())
+                    .compact();
+        } catch (Exception e) {
+            String error = String.format("Generating access token failed. The following exception occurred %s",
+                    e.getMessage());
+            logger.error(error);
+            throw new RuntimeException(error);
+
+        }
+    }
+
+    @Override
+    public String getRefreshToken(UserEntity userEntity) {
+        try {
+            return Jwts.builder()
+                    .subject(userEntity.getId().toString())
+                    .issuedAt(new Date())
+                    .expiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 24)) // the refresh token expires in 24 hours
+                    .signWith(getSigningKey())
+                    .compact();
+        } catch (Exception e) {
+            String error = String.format("Generating refresh token failed. The following exception occurred %s",
+                    e.getMessage());
+            logger.error(error);
+            throw new RuntimeException(error);
+        }
+    }
+
+    @Override
+    public Long getUserIDFromJwtToken(String token) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(getSigningKey())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            return Long.valueOf(claims.getSubject());
+        } catch (Exception e) {
+            String error = String.format("Finding user id from token failed. The following exception occurred %s",
+                    e.getMessage());
+            logger.error(error);
+            throw new RuntimeException(error);
+        }
+    }
+}

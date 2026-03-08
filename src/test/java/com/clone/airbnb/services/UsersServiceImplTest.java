@@ -26,6 +26,8 @@ import com.clone.airbnb.exceptions.users.UserDeletionException;
 import com.clone.airbnb.exceptions.users.UserFetchException;
 import com.clone.airbnb.exceptions.users.UserUpdateException;
 import com.clone.airbnb.repositories.UserRepository;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -51,6 +53,34 @@ public class UsersServiceImplTest {
         UserEntity invalidUser = getUserEntity("invalidUserEmail", "TestPassword@123");
         when(userRepository.save(any(UserEntity.class))).thenThrow(DataIntegrityViolationException.class);
         Assertions.assertThrows(UserCreationException.class, () -> usersServiceImpl.addNewUser(invalidUser));
+    }
+
+    @Test
+    public void returnsUserWhenUserWithIdExists() {
+        Long testUserId = 1L;
+
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(testUserId);
+        when(userRepository.findById(any(Long.class))).thenReturn(Optional.of( testUser));
+
+        UserEntity foundUser = usersServiceImpl.findUserById(testUserId).orElse(null);
+        Assertions.assertNotNull(foundUser);
+        Assertions.assertEquals(1, foundUser.getId());
+    }
+
+    @Test
+    public void returnsNoUserIfNoUserWithIdExist() {
+        Long testUserId = 1L;
+        when(userRepository.findById(any(Long.class))).thenReturn(Optional.empty());
+        UserEntity foundUser = usersServiceImpl.findUserById(testUserId).orElse(null);
+        Assertions.assertNull(foundUser);
+    }
+
+    @Test
+    public void throwsExceptionIfFindingUserByIdFails() {
+        Long testUserId = 1L;
+        when(userRepository.findById(any(Long.class))).thenThrow(RuntimeException.class);
+        Assertions.assertThrows(UserFetchException.class, () -> usersServiceImpl.findUserById(testUserId));
     }
 
     @Test
@@ -206,6 +236,30 @@ public class UsersServiceImplTest {
         
         Assertions.assertThrows(UserDeletionException.class, 
             () -> usersServiceImpl.deleteUser("john.doe@example.com"));
+    }
+
+    @Test
+    public void loadsUserByUserName() {
+        String testUsername = "testUser@example.com";
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        when(usersServiceImpl.findUserByEmail(testUsername)).thenReturn(Optional.of(testUser));
+        UserDetails foundUser = usersServiceImpl.loadUserByUsername(testUsername);
+
+        Assertions.assertEquals(testUsername, foundUser.getUsername());
+    }
+
+    @Test
+    public void throwsExceptionIfFindingUserFails() {
+        String testUsername = "testUser@example.com";
+        when(usersServiceImpl.findUserByEmail(testUsername)).thenThrow(UserFetchException.class);
+        Assertions.assertThrows(UsernameNotFoundException.class, () -> usersServiceImpl.loadUserByUsername(testUsername));
+    }
+
+    @Test
+    public void throwsExceptionIfNoUserIsFound() {
+        String testUsername = "testUser@example.com";
+        when(usersServiceImpl.findUserByEmail(testUsername)).thenReturn(Optional.empty());
+        Assertions.assertThrows(UsernameNotFoundException.class, () -> usersServiceImpl.loadUserByUsername(testUsername));
     }
 
     private static @NonNull UserEntity getUserEntity(String mail, String password) {
