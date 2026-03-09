@@ -12,6 +12,8 @@ public interface UserServiceInterface {
 
 	UserEntity addNewUser(UserEntity newUser) throws UserCreationException;
 
+	Optional<UserEntity> findUserById(Long id) throws UserFetchException;
+
 	Optional<UserEntity> findUserByEmail(String email) throws UserFetchException;
 
 	UserEntity updateUserEmail(String existingEmail, String updatedEmail) throws UserUpdateException;
