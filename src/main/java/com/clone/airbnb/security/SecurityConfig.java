@@ -22,7 +22,7 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable()) // we don't need this now cause we don't have a UI and I don't want to restrict POST, PUT and DELETE calls.
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers("/api/v1/health").permitAll() // excluding the health check endpoint from the list of authenticated endpoints.
+                    auth.requestMatchers("/api/v1/health", "/docs/**").permitAll() // excluding the health check and docs endpoints from the list of authenticated endpoints.
                             .anyRequest().authenticated();
                 }).httpBasic(Customizer.withDefaults());
         return http.build();
