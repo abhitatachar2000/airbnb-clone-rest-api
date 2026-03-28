@@ -12,5 +12,13 @@ spring:
 
 security:
   jwtSecretKey: ${ABNB_JWT_SECRET}
+
 server:
   port: 8005
+
+springdoc:
+  api-docs:
+    path: /docs/api-docs
+  swagger-ui:
+    path: /docs/index.html
+    operationsSorter: method
