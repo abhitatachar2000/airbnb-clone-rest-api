@@ -2,7 +2,7 @@ spring:
   application:
     name: airbnb
   datasource:
-    url: jdbc:postgresql://localhost:5432/hotelDB
+    url: ${ABNB_DB_URL}
     username: ${HOTEL_DB_USERNAME}
     password: ${HOTEL_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
