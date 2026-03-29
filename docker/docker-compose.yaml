@@ -10,3 +10,25 @@ services:
       POSTGRES_USER: ${HOTEL_DB_USERNAME}
       POSTGRES_PASSWORD: ${HOTEL_DB_PASSWORD}
       POSTGRES_DB: hotelDB
+    networks:
+      - airbnb-local
+  airbnb:
+    image: airbnb:local
+    container_name: airbnb-local
+    build:
+      context: /docker
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8005:8005"
+    environment:
+      HOTEL_DB_USERNAME: ${HOTEL_DB_USERNAME}
+      HOTEL_DB_PASSWORD: ${HOTEL_DB_PASSWORD}
+      ABNB_JWT_SECRET: ${ABNB_JWT_SECRET}
+      ABNB_DB_URL: "jdbc:postgresql://postgres:5432/hotelDB"
+    networks:
+      - airbnb-local
+
+networks:
+  airbnb-local:
+    driver: bridge
