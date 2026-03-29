@@ -26,6 +26,7 @@ services:
       HOTEL_DB_PASSWORD: ${HOTEL_DB_PASSWORD}
       ABNB_JWT_SECRET: ${ABNB_JWT_SECRET}
       ABNB_DB_URL: "jdbc:postgresql://postgres:5432/hotelDB"
+      SPRING_PROFILES_ACTIVE: "dev"
     networks:
       - airbnb-local
 
