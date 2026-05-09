@@ -2,7 +2,7 @@ name: deploy-pipeline
 on:
   push:
     branches:
-      - infra/cicd
+      - main
 
 jobs:
   build:
