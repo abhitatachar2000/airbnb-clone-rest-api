@@ -16,8 +16,8 @@ services:
     image: airbnb:local
     container_name: airbnb-local
     build:
-      context: /docker
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: docker/Dockerfile
     restart: unless-stopped
     ports:
       - "8005:8005"

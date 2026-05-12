@@ -84,6 +84,7 @@ public class AuthServiceImpl implements AuthService {
 
     private UserEntity convertUserDtoToEntity(UserDTO user, Boolean isAdmin) {
 
+        logger.info(String.format("Creating the user entity with permissions: %s", isAdmin ? "Admin" : "User"));
         String encodedPassword = passwordManager.encodePassword(user.getPassword());
 
         return new UserEntity(
@@ -96,5 +97,6 @@ public class AuthServiceImpl implements AuthService {
                 Instant.now().toString(),
                 isAdmin == true ? new HashSet<>(Set.of(Roles.ADMIN)) : new HashSet<>(Set.of(Roles.USER))
         );
+
     }
 }
