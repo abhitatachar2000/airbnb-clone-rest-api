@@ -1,17 +1,23 @@
 package com.clone.airbnb.controllers;
 
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.clone.airbnb.dto.LoginDTO;
 import com.clone.airbnb.dto.UserDTO;
 import com.clone.airbnb.security.interfaces.AuthService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,7 +27,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 
 @Tag(name = "User Authentication")
@@ -30,8 +35,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @RequestMapping("/api/v1/auth")
 public class UserAuthController {
     private final Logger logger = LoggerFactory.getLogger(this.getClass());
+
     private final ObjectMapper om = new ObjectMapper();
+
     private static final String SIGNUP_INTERNAL_SERVER_ERROR = "Creating a new user failed due to an internal error. Following error occurred: %s";
+    private static final String LOGIN_INTERNAL_SERVER_ERROR = "Failed to login user with username %s. Following error occurred: %s";
 
     private final AuthService authService;
 
@@ -77,10 +85,53 @@ public class UserAuthController {
             logger.info(String.format("Created new user with email %s", createdUser.getEmail()));
             return ResponseEntity.status(HttpStatus.OK).body(om.writeValueAsString(createdUser));
         } catch (Exception e) {
-            logger.error(String.format("Creating a new user with email %s failed. The following user occurred: %s", user.getEmail(), e.getMessage()));
+            logger.error(String.format("Creating a new user with email %s failed. The following user occurred: %s", user.getEmail(), e.getMessage()), e);
             return ResponseEntity
                     .status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(String.format(SIGNUP_INTERNAL_SERVER_ERROR, e.getMessage()));
+        }
+    }
+
+    @PostMapping("/login")
+    @Operation(description = "Enables users to login into the application.")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "user successfully logged-in.",
+                    content = @Content(
+                        mediaType = "application/json",
+                        schema = @Schema(implementation = Map.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = String.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = String.class)
+                    )
+            )
+    })
+    public ResponseEntity<?> login(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Login credentials", required = true, content = @Content(schema = @Schema(implementation = LoginDTO.class)))
+                                       @RequestBody LoginDTO loginObject) {
+        try {
+            Map<String, String> tokens = authService.login(loginObject);
+            return ResponseEntity.status(200).body(om.writeValueAsString(tokens));
+        } catch (BadCredentialsException | UsernameNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Unauthorized access. Please check the username or password");
+        }
+        catch (Exception e) {
+            String error = String.format(LOGIN_INTERNAL_SERVER_ERROR, loginObject.getEmail(), e.getMessage());
+            logger.error(error, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
         }
     }
 }

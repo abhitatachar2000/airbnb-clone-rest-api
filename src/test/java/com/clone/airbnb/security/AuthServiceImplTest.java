@@ -19,8 +19,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import com.clone.airbnb.dto.LoginDTO;
 import com.clone.airbnb.dto.UserDTO;
@@ -177,6 +179,24 @@ public class AuthServiceImplTest {
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                 .thenReturn(auth);
         Assertions.assertThrows(RuntimeException.class, () -> authService.login(login));
+    }
+
+    @Test
+    public void loginThrowsBadCredentialsExceptionWhenAuthenticationFails() {
+        LoginDTO login = new LoginDTO();
+        login.setEmail("bad@ex.com");
+        login.setPassword("pw");
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("bad credentials"));
+        Assertions.assertThrows(BadCredentialsException.class, () -> authService.login(login));
+    }
+
+    @Test
+    public void loginThrowsUsernameNotFoundExceptionWhenUserNotFound() {
+        LoginDTO login = new LoginDTO();
+        login.setEmail("notfound@ex.com");
+        login.setPassword("pw");
+        when(authenticationManager.authenticate(any())).thenThrow(new UsernameNotFoundException("user not found"));
+        Assertions.assertThrows(UsernameNotFoundException.class, () -> authService.login(login));
     }
 
     private static UserDTO getUserDTO(String email, String password) {

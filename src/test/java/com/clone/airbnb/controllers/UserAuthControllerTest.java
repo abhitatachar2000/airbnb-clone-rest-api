@@ -1,22 +1,27 @@
 package com.clone.airbnb.controllers;
 
 
-import com.clone.airbnb.dto.UserDTO;
-import com.clone.airbnb.security.interfaces.AuthService;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
+import java.util.Map;
 
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.clone.airbnb.dto.LoginDTO;
+import com.clone.airbnb.dto.UserDTO;
+import com.clone.airbnb.security.interfaces.AuthService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @WebMvcTest(UserAuthController.class)
 public class UserAuthControllerTest {
@@ -81,4 +86,68 @@ public class UserAuthControllerTest {
                 .content(objectMapper.writeValueAsString(requestUser))).andExpect(status().isBadRequest());
     }
 
+    @Test
+    public void loginReturnsTokensWhenServiceSucceeds() throws Exception {
+        LoginDTO loginDTO = new LoginDTO();
+        loginDTO.setEmail("test@example.com");
+        loginDTO.setPassword("password123");
+
+        Map<String, String> tokens = Map.of("access_token", "token123", "refresh_token", "refresh123");
+
+        when(authService.login(any(LoginDTO.class))).thenReturn(tokens);
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginDTO)))
+                .andExpect(status().isOk())
+                .andExpect(content().json(objectMapper.writeValueAsString(tokens)));
+    }
+
+    @Test
+    public void loginReturnsInternalServerErrorWhenServiceThrows() throws Exception {
+        LoginDTO loginDTO = new LoginDTO();
+        loginDTO.setEmail("error@example.com");
+        loginDTO.setPassword("password123");
+
+        when(authService.login(any(LoginDTO.class)))
+                .thenThrow(new RuntimeException("login failed"));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginDTO)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().string("Failed to login user with username error@example.com. Following error occurred: login failed"));
+    }
+
+    @Test
+    public void loginReturnsUnauthorizedWhenBadCredentials() throws Exception {
+        LoginDTO loginDTO = new LoginDTO();
+        loginDTO.setEmail("bad@example.com");
+        loginDTO.setPassword("wrong");
+
+        when(authService.login(any(LoginDTO.class)))
+                .thenThrow(new BadCredentialsException("bad credentials"));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginDTO)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Unauthorized access. Please check the username or password"));
+    }
+
+    @Test
+    public void loginReturnsUnauthorizedWhenUsernameNotFound() throws Exception {
+        LoginDTO loginDTO = new LoginDTO();
+        loginDTO.setEmail("notfound@example.com");
+        loginDTO.setPassword("password");
+
+        when(authService.login(any(LoginDTO.class)))
+                .thenThrow(new UsernameNotFoundException("user not found"));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginDTO)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Unauthorized access. Please check the username or password"));
+    }
 }

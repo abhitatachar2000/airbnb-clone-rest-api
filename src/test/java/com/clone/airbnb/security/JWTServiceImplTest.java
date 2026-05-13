@@ -39,7 +39,7 @@ public class JWTServiceImplTest {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
 
-        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "this-is-a-very-secure-test-secret-key-123456" );
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
 
         String obtainedAccessToken = jwtService.getAccessToken(testUser);
 
@@ -82,7 +82,7 @@ public class JWTServiceImplTest {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
 
-        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "this-is-a-very-secure-test-secret-key-123456" );
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
 
         String obtainedRefreshToken = jwtService.getRefreshToken(testUser);
         Assertions.assertNotNull(obtainedRefreshToken);
@@ -116,7 +116,7 @@ public class JWTServiceImplTest {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
-                "this-is-a-very-secure-test-secret-key-123456" );
+                "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
         String obtainedToken = jwtService.getAccessToken(testUser);
         Long obtainedID = jwtService.getUserIDFromJwtToken(obtainedToken);
         Assertions.assertEquals(testUser.getId(), obtainedID);
@@ -127,7 +127,7 @@ public class JWTServiceImplTest {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
-                "this-is-a-very-secure-test-secret-key-123456" );
+                "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
         String obtainedToken = jwtService.getAccessToken(testUser);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
                 null );

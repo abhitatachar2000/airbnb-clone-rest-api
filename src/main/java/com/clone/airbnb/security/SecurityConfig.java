@@ -18,11 +18,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SecurityConfig {
     @Bean
-    public SecurityFilterChain securityFilterChain (HttpSecurity http) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http
                 .csrf(csrf -> csrf.disable()) // we don't need this now cause we don't have a UI and I don't want to restrict POST, PUT and DELETE calls.
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers("/api/v1/health", "/docs/**", "/api/v1/auth/signup").permitAll() // excluding the health check, docs and signup endpoints from authentication.
+                    auth.requestMatchers("/api/v1/health", "/docs/**", "/api/v1/auth/signup", "/api/v1/auth/login").permitAll() // excluding the health check, docs and signup endpoints from authentication.
                             .anyRequest().authenticated();
                 }).httpBasic(Customizer.withDefaults());
         return http.build();

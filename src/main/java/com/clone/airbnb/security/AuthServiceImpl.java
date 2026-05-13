@@ -11,8 +11,10 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -58,7 +60,11 @@ public class AuthServiceImpl implements AuthService {
             tokenDetails.put("access_token", jwtService.getAccessToken(user));
             tokenDetails.put("refresh_token", jwtService.getRefreshToken(user));
             return tokenDetails;
-        } catch (Exception e) {
+        }
+        catch (BadCredentialsException | UsernameNotFoundException e) {
+            throw e; // I want to maintain the same exception to return a status 401 for these exception.
+        }
+        catch (Exception e) {
             String error = String.format("Could not login user %s, the following error occurred: %s.",
                     loginDetails.getEmail(), e.getMessage());
             logger.error(error, e);

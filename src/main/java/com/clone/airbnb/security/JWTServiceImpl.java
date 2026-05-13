@@ -1,23 +1,26 @@
 package com.clone.airbnb.security;
 
-import com.clone.airbnb.entities.UserEntity;
-import com.clone.airbnb.security.interfaces.JWTService;
-import io.jsonwebtoken.Claims;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+
+import javax.crypto.SecretKey;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import com.clone.airbnb.entities.UserEntity;
+import com.clone.airbnb.security.interfaces.JWTService;
+
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
-import java.util.Date;
 
 @Service
 public class JWTServiceImpl implements JWTService {
 
-    @Value("security.jwtSecretKey")
+    @Value("${security.jwtSecretKey}")
     private String jwtSecretKey;
 
     private final Logger logger = LoggerFactory.getLogger(getClass());

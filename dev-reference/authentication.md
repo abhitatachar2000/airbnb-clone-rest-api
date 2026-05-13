@@ -42,3 +42,70 @@ The `UserEntity` class implements the `UserDetails` interface of Spring. And, th
 > **The `UserDetails` interface** - Spring does not know about our application's database schema. It does not where the principle's (user) data is stored. The `UserDetails` interface is the representation of the information that Spring needs to authenticate the user - for example the username, password, authorities (roles). The entity that stores the information of the users in the application's domain model implements this interface.
 > 
 > **The `UserDetailsService` interface** - The UserDetailsService interface provides with the methods required to extract the UserDetails object from the table/repository that stores the user data. 
+
+## User Login
+
+A user who has signed up previously can login and obtain a access token and a refresh token, which can then be used to access the authenticated endpoints. Why two tokes:
+- The **Access Token** is a short-lived token, with an expiry set to 10 mins since the time the token is created. The access token  is sent with every API request and the server needs this token to validate weather the incoming request has sufficient authorities to access the resource. 
+- The **Refresh Token** is a long-lived token with an expiry set to 24 hours since the time the token was created. The refresh token is securely stored by the client, with the primary intention of refreshing the access token when the current one expires.
+
+Here is what happens in the background when the user tries to perform a login:
+- The call is received by the `UserAuthController`, which further invokes the `AuthServiceImpl`'s login() method with the incoming `LoginDTO` object. 
+- The `login()` method in the `AuthServiceImpl` makes use of the `AuthenticationManager` to authenticate the user.
+  - The `AuthenticationManager` itself does not authenticate the user. It makes use of an `authenticate()` method which takes a token of type `UsernamePasswordAuthenticationToken`. The `UsernamePasswordAuthenticationToken` just contains the username and password details, but does not hold any authorities. 
+  - The `authenticate()` method deligates the call to the `ProviderManager` which goes through all the available `AuthenticationProvider`s to identify the which one caters to the incoming token type.
+  - The `AuthenticationProvider` has 2 methods - `supports()` and `authenticate()`. The `supports()` method describes which token type is supported. The `authenticate()` method authenticates the user. 
+  - In our case, the `DaoAuthenticationProvider` is the concrete implementation of `AuthenticationProvider` that handles authentication for token type `UsernamePasswordAuthenticationToken`.
+- The `authenticate()` method of the `DaoAuthenticationProvider` calls the `UserDetailsService`'s `loadUserByUsername()` method, to find the user by username, in this case it the user's email address. 
+  - If no user is found, then a Bad Credentials error is returned. 
+  - If a user is found, then the user's password is obtained to identify the encryption algorithm. The incoming password is also encrypted with the same algorithm and the two passwords are matched.
+    - If the match fails then Bad Credentials error is returned. 
+    - If there is a match, then the access token and refresh token is returned.
+
+Here's the Mermaid diagram code:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as UserAuthController
+  participant S as AuthServiceImpl
+  participant AM as AuthenticationManager
+  participant PM as ProviderManager
+  participant DP as DaoAuthenticationProvider
+  participant UD as UserDetailsService
+  participant PE as DelegatingPasswordEncoder
+
+  C->>S: login(loginDTO)
+  S->>AM: authenticate(UsernamePasswordAuthenticationToken(email, password))
+  Note over AM: Token is unauthenticated —holds credentials only, no authorities
+
+  AM->>PM: authenticate(token)
+  PM->>PM: Iterate AuthenticationProviders, call supports() on each
+  PM->>DP: supports(UsernamePasswordAuthenticationToken) → true
+  PM->>DP: authenticate(token)
+
+  DP->>UD: loadUserByUsername(email)
+
+  alt User not found
+    UD-->>DP: throws UsernameNotFoundException
+    DP-->>S: masked as BadCredentialsException
+    S-->>C: 401 Bad Credentials
+  else User found
+    UD-->>DP: UserDetails (UserEntity)
+    DP->>PE: matches(rawPassword, storedHash)
+    Note over PE: Reads {bcrypt} prefix from stored hash, delegates to BCryptPasswordEncoder
+
+    alt Password mismatch
+      PE-->>DP: false
+      DP-->>S: BadCredentialsException
+      S-->>C: 401 Bad Credentials
+    else Password matches
+      PE-->>DP: true
+      DP-->>PM: authenticated token (principal=UserEntity, authorities set)
+      PM-->>AM: authenticated token
+      AM-->>S: Authentication object
+      S->>S: jwtService.getAccessToken(user) + getRefreshToken(user)
+      S-->>C: { access_token, refresh_token }
+    end
+  end
+```
