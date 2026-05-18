@@ -109,3 +109,28 @@ sequenceDiagram
     end
   end
 ```
+
+## Authorization
+
+The endpoints which are not exempt from authorization need to be called with a Bearer token in the Authorization Header. The following is a curl example:
+```bash
+  curl --request GET \
+  --url http://localhost:8005/api/v1/health \
+  --header 'authorization: Bearer eyJhbGc....'
+```
+
+What happens in the background:
+- There is a once-per-request filter `JWTAuthFilter` that interrupts each request to check if the request is invoked with a valid bearer token in the Authorization header. 
+- The `JWTAuthFilter` makes use of `JwtService`'s `getUserIDFromJwtToken()` method to fetch the userId from the jwt token.
+  - If the token is invalid, the userId would be returned as null.
+- If the userId is valid, and the security context is not yet set, then the corresponding UserEntity is extracted using the `UserRepository`'s `findUserById()` method.
+  - If no user is found for the given id, then an exception is thrown and user receives a 401 error. 
+- If the `UserEntity` is found, then the users authorities are extracted from the JWT token using the `JwtService`'s `getAuthoritiesFromJwtToken()` method.
+- Finally, we create a `UsernamePasswordAuthenticationToken` using the username as the principle, and the extracted authorities, and set the token in the security context. 
+
+To restrict access to the resources we make use of the `@PreAuthorize` annotation to authorize users before they access certain methods. Example:
+```bash
+@PreAuthorize("hasRole('ADMIN')")
+@GetMapping("/admin/users")
+public List<User> getAllUsers() { ... }
+```
