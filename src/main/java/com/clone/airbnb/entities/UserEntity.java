@@ -109,4 +109,6 @@ public class UserEntity implements UserDetails {
         this.createdAt = createdAt;
         this.roles = roles;
     }
+
+    public UserEntity() {}
 }

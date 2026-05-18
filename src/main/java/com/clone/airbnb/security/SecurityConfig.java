@@ -7,24 +7,30 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity // Asks spring to use this custom config for security instead of the default configuration
 @RequiredArgsConstructor
 public class SecurityConfig {
+
+    private final JWTAuthFilter jwtAuthFilter;
+
     @Bean
-    public SecurityFilterChain securityFilterChain (HttpSecurity http) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http
                 .csrf(csrf -> csrf.disable()) // we don't need this now cause we don't have a UI and I don't want to restrict POST, PUT and DELETE calls.
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers("/api/v1/health", "/docs/**").permitAll() // excluding the health check and docs endpoints from the list of authenticated endpoints.
+                    auth.requestMatchers("/api/v1/health", "/docs/**", "/api/v1/auth/signup", "/api/v1/auth/login").permitAll() // excluding the health check, docs and signup endpoints from authentication.
                             .anyRequest().authenticated();
-                }).httpBasic(Customizer.withDefaults());
+                }).addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

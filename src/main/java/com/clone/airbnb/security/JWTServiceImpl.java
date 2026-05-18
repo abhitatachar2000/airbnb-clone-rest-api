@@ -1,23 +1,33 @@
 package com.clone.airbnb.security;
 
-import com.clone.airbnb.entities.UserEntity;
-import com.clone.airbnb.security.interfaces.JWTService;
-import io.jsonwebtoken.Claims;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import javax.crypto.SecretKey;
+
+import com.clone.airbnb.enums.Roles;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Service;
+
+import com.clone.airbnb.entities.UserEntity;
+import com.clone.airbnb.security.interfaces.JWTService;
+
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
-import java.util.Date;
 
 @Service
 public class JWTServiceImpl implements JWTService {
 
-    @Value("security.jwtSecretKey")
+    @Value("${security.jwtSecretKey}")
     private String jwtSecretKey;
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
@@ -25,6 +35,8 @@ public class JWTServiceImpl implements JWTService {
     public SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(jwtSecretKey.getBytes(StandardCharsets.UTF_8));
     }
+
+    private final ObjectMapper om = new ObjectMapper();
 
     @Override
     public String getAccessToken(UserEntity userEntity) {
@@ -75,6 +87,31 @@ public class JWTServiceImpl implements JWTService {
             return Long.valueOf(claims.getSubject());
         } catch (Exception e) {
             String error = String.format("Finding user id from token failed. The following exception occurred %s",
+                    e.getMessage());
+            logger.error(error);
+            throw new RuntimeException(error);
+        }
+    }
+
+    @Override
+    public Set<GrantedAuthority> getAuthoritiesFromJwtToken(String token) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(getSigningKey())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            List<?> rawRoles = (List<?>) claims.get("roles");
+            Set<Roles> roles = rawRoles.stream()
+                    .map(r -> om.convertValue(r, Roles.class))
+                    .collect(Collectors.toSet());
+
+            return roles.stream()
+                    .map(role -> new SimpleGrantedAuthority(role.name()))
+                    .collect(Collectors.toSet());
+        } catch (Exception e) {
+            String error = String.format("Finding user roles from token failed. The following exception occurred %s",
                     e.getMessage());
             logger.error(error);
             throw new RuntimeException(error);

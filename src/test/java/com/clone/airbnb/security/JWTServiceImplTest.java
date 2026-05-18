@@ -10,12 +10,12 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.clone.airbnb.entities.UserEntity;
@@ -39,7 +39,7 @@ public class JWTServiceImplTest {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
 
-        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "this-is-a-very-secure-test-secret-key-123456" );
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
 
         String obtainedAccessToken = jwtService.getAccessToken(testUser);
 
@@ -82,7 +82,7 @@ public class JWTServiceImplTest {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
 
-        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "this-is-a-very-secure-test-secret-key-123456" );
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey", "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
 
         String obtainedRefreshToken = jwtService.getRefreshToken(testUser);
         Assertions.assertNotNull(obtainedRefreshToken);
@@ -116,7 +116,7 @@ public class JWTServiceImplTest {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
-                "this-is-a-very-secure-test-secret-key-123456" );
+                "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
         String obtainedToken = jwtService.getAccessToken(testUser);
         Long obtainedID = jwtService.getUserIDFromJwtToken(obtainedToken);
         Assertions.assertEquals(testUser.getId(), obtainedID);
@@ -127,11 +127,43 @@ public class JWTServiceImplTest {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
-                "this-is-a-very-secure-test-secret-key-123456" );
+                "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
         String obtainedToken = jwtService.getAccessToken(testUser);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
                 null );
         Assertions.assertThrows(RuntimeException.class, () -> jwtService.getUserIDFromJwtToken(obtainedToken));
+    }
+
+    @Test
+    void returnsAuthoritiesFromValidJwtToken() {
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(1L);
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
+                "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
+
+        String obtainedToken = jwtService.getAccessToken(testUser);
+        Set<GrantedAuthority> obtainedAuthorities = jwtService.getAuthoritiesFromJwtToken(obtainedToken);
+
+        Set<String> authorityNames = obtainedAuthorities.stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toSet());
+
+        Assertions.assertEquals(2, obtainedAuthorities.size());
+        Assertions.assertTrue(authorityNames.contains(Roles.USER.name()));
+        Assertions.assertTrue(authorityNames.contains(Roles.ADMIN.name()));
+    }
+
+    @Test
+    void throwsExceptionIfObtainingAuthoritiesFromTokenFails() {
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(1L);
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
+                "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
+        String obtainedToken = jwtService.getAccessToken(testUser);
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
+                null );
+
+        Assertions.assertThrows(RuntimeException.class, () -> jwtService.getAuthoritiesFromJwtToken(obtainedToken));
     }
 
     private Claims decodeJwt(String token) {
