@@ -4,6 +4,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import jakarta.persistence.EntityExistsException;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,10 +32,13 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     @Override
     public UserEntity addNewUser(UserEntity newUser) throws UserCreationException {
         try {
-            UserEntity savedUser = userRepository.save(newUser);
+            UserEntity savedUser = userRepository.insert(newUser);
             logger.info(String.format("Successfully created new user with email %s", newUser.getUsername()));
             return savedUser;
-        } catch (Exception e) {
+        } catch (EntityExistsException e) {
+            throw e;
+        }
+        catch (Exception e) {
             logger.error(String.format("Creating a new user with email %s failed.", newUser.getUsername()), e);
             throw new UserCreationException(String.format("Creating a new user with email %s failed.", newUser.getUsername()));
         }

@@ -7,6 +7,7 @@ import com.clone.airbnb.enums.Roles;
 import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.clone.airbnb.security.interfaces.AuthService;
 import com.clone.airbnb.services.UsersServiceImpl;
+import jakarta.persistence.EntityExistsException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
@@ -34,13 +35,13 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public UserDTO signUp(UserDTO user, Boolean isAdmin) {
         try {
-            if (usersService.findUserByEmail(user.getEmail()).isPresent()) {
-                throw new RuntimeException("User with provided email already exists.");
-            }
             UserEntity newUser = convertUserDtoToEntity(user, isAdmin);
             usersService.addNewUser(newUser);
             return user;
-        } catch (Exception e) {
+        } catch (EntityExistsException e) {
+            throw new UserCreationException("User with provided email already exists.");
+        }
+        catch (Exception e) {
             String error = String.format("Could not signup user with email %s because the following error occurred: %s",
                     user.getEmail(), e.getMessage());
             logger.error(error, e);

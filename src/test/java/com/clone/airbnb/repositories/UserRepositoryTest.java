@@ -1,12 +1,14 @@
 package com.clone.airbnb.repositories;
 
-import com.clone.airbnb.entities.UserEntity;
-import com.clone.airbnb.enums.Gender;
-import com.clone.airbnb.enums.Roles;
-import com.clone.airbnb.utils.AbstractPostgresContainerTest;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.jspecify.annotations.NonNull;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -15,12 +17,10 @@ import org.springframework.boot.liquibase.autoconfigure.LiquibaseAutoConfigurati
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.HashSet;
-import java.util.Set;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import com.clone.airbnb.entities.UserEntity;
+import com.clone.airbnb.enums.Gender;
+import com.clone.airbnb.enums.Roles;
+import com.clone.airbnb.utils.AbstractPostgresContainerTest;
 
 @ActiveProfiles("test")
 @DataJpaTest
@@ -32,11 +32,22 @@ public class UserRepositoryTest extends AbstractPostgresContainerTest {
 
     @Test
     void shouldSaveNewValidUser() {
-        assertThat(userRepository.findAll().isEmpty());
+        assertThat(userRepository.findAll()).isEmpty();
         UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
         userRepository.save(newUser);
-        Assertions.assertEquals(1, userRepository.findAll().toArray().length);
+
+        assertThat(userRepository.findAll()).hasSize(1);
         Assertions.assertEquals("jhon.doe@example.com", userRepository.findAll().getFirst().getUsername());
+    }
+
+    @Test
+    void shouldInsertNewValidUserUsingCustomRepositoryInsert() {
+        assertThat(userRepository.findAll()).isEmpty();
+        UserEntity newUser = getUserEntity("janet.doe@example.com", "insertPassword@123");
+        userRepository.insert(newUser);
+
+        assertThat(userRepository.findAll()).hasSize(1);
+        Assertions.assertEquals("janet.doe@example.com", userRepository.findAll().getFirst().getUsername());
     }
 
     @Test
@@ -113,8 +124,10 @@ public class UserRepositoryTest extends AbstractPostgresContainerTest {
 
         UserEntity updatedUser = getUserEntity("jhon.doe@example.com", "testPassword@456");
         updatedUser.setId(savedUser.getId());
-        userRepository.save(updatedUser);
-        Assertions.assertEquals("testPassword@456", savedUser.getPassword());
+        UserEntity result = userRepository.save(updatedUser);
+
+        Assertions.assertEquals("testPassword@456", result.getPassword());
+        Assertions.assertEquals(savedUser.getId(), result.getId());
     }
 
     // Handling of deletion and updation of non-existing users should be handled at the application layer based on weather or not matching user exists.

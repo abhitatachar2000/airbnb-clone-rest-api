@@ -32,6 +32,8 @@ import com.clone.airbnb.enums.Roles;
 import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.clone.airbnb.services.UsersServiceImpl;
 
+import jakarta.persistence.EntityExistsException;
+
 @ExtendWith(MockitoExtension.class)
 public class AuthServiceImplTest {
 
@@ -54,7 +56,6 @@ public class AuthServiceImplTest {
     @Test
     public void signUpCreatesNewUserSuccessfully() {
         UserDTO request = getUserDTO("alice@example.com", "plainPwd123");
-        when(usersService.findUserByEmail(request.getEmail())).thenReturn(Optional.empty());
         when(passwordManager.encodePassword(request.getPassword())).thenReturn("encodedPwd");
 
         ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
@@ -73,7 +74,6 @@ public class AuthServiceImplTest {
     @Test
     public void signUpCreatesAdminWhenFlagTrue() {
         UserDTO request = getUserDTO("bob@example.com", "pwd");
-        when(usersService.findUserByEmail(request.getEmail())).thenReturn(Optional.empty());
         when(passwordManager.encodePassword(request.getPassword())).thenReturn("enc");
         ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
         when(usersService.addNewUser(captor.capture())).thenReturn(null);
@@ -87,15 +87,15 @@ public class AuthServiceImplTest {
     @Test
     public void signUpThrowsExceptionWhenEmailAlreadyExists() {
         UserDTO request = getUserDTO("existing@example.com", "pwd");
-        when(usersService.findUserByEmail(request.getEmail()))
-                .thenReturn(Optional.of(getUserEntity("existing@example.com", "pwd")));
+        when(passwordManager.encodePassword(anyString())).thenReturn("encodedPwd");
+        when(usersService.addNewUser(any(UserEntity.class))).thenThrow(new EntityExistsException());
+
         Assertions.assertThrows(UserCreationException.class, () -> authService.signUp(request, false));
     }
 
     @Test
     public void signUpWrapsAnyOtherException() {
         UserDTO request = getUserDTO("c@example.com", "pwd");
-        when(usersService.findUserByEmail(request.getEmail())).thenReturn(Optional.empty());
         when(passwordManager.encodePassword(anyString())).thenReturn("enc");
         when(usersService.addNewUser(any(UserEntity.class))).thenThrow(new RuntimeException("oops"));
         Assertions.assertThrows(UserCreationException.class, () -> authService.signUp(request, false));

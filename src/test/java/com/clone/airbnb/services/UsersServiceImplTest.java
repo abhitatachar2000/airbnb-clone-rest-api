@@ -14,9 +14,12 @@ import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Gender;
@@ -26,8 +29,6 @@ import com.clone.airbnb.exceptions.users.UserDeletionException;
 import com.clone.airbnb.exceptions.users.UserFetchException;
 import com.clone.airbnb.exceptions.users.UserUpdateException;
 import com.clone.airbnb.repositories.UserRepository;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -42,16 +43,28 @@ public class UsersServiceImplTest {
     public void newUserIsCreatedSuccessfully(){
         UserEntity newUser = getUserEntity("john.doe@example.com", "TestPassword@123");
         newUser.setId(1L);
-        when(userRepository.save(any(UserEntity.class))).thenReturn(newUser);
+        when(userRepository.insert(any(UserEntity.class))).thenReturn(newUser);
+
         UserEntity savedUser = usersServiceImpl.addNewUser(newUser);
+
         Assertions.assertNotNull(savedUser);
         Assertions.assertEquals(newUser.getId(), savedUser.getId());
+        verify(userRepository).insert(any(UserEntity.class));
+    }
+
+    @Test
+    public void throwsEntityExistsExceptionWhenInsertingDuplicateUser() {
+        UserEntity duplicateUser = getUserEntity("john.doe@example.com", "TestPassword@123");
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(new jakarta.persistence.EntityExistsException());
+
+        Assertions.assertThrows(jakarta.persistence.EntityExistsException.class, () -> usersServiceImpl.addNewUser(duplicateUser));
     }
 
     @Test
     public void throwsUserCreationExceptionWhenUserCreationFails() {
         UserEntity invalidUser = getUserEntity("invalidUserEmail", "TestPassword@123");
-        when(userRepository.save(any(UserEntity.class))).thenThrow(DataIntegrityViolationException.class);
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(DataIntegrityViolationException.class);
+
         Assertions.assertThrows(UserCreationException.class, () -> usersServiceImpl.addNewUser(invalidUser));
     }
 
@@ -241,8 +254,9 @@ public class UsersServiceImplTest {
     @Test
     public void loadsUserByUserName() {
         String testUsername = "testUser@example.com";
-        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
-        when(usersServiceImpl.findUserByEmail(testUsername)).thenReturn(Optional.of(testUser));
+        UserEntity testUser = getUserEntity(testUsername, "TestPassword@123");
+        when(userRepository.findByEmail(testUsername)).thenReturn(Optional.of(testUser));
+
         UserDetails foundUser = usersServiceImpl.loadUserByUsername(testUsername);
 
         Assertions.assertEquals(testUsername, foundUser.getUsername());
@@ -251,14 +265,16 @@ public class UsersServiceImplTest {
     @Test
     public void throwsExceptionIfFindingUserFails() {
         String testUsername = "testUser@example.com";
-        when(usersServiceImpl.findUserByEmail(testUsername)).thenThrow(UserFetchException.class);
+        when(userRepository.findByEmail(testUsername)).thenThrow(RuntimeException.class);
+
         Assertions.assertThrows(UsernameNotFoundException.class, () -> usersServiceImpl.loadUserByUsername(testUsername));
     }
 
     @Test
     public void throwsExceptionIfNoUserIsFound() {
         String testUsername = "testUser@example.com";
-        when(usersServiceImpl.findUserByEmail(testUsername)).thenReturn(Optional.empty());
+        when(userRepository.findByEmail(testUsername)).thenReturn(Optional.empty());
+
         Assertions.assertThrows(UsernameNotFoundException.class, () -> usersServiceImpl.loadUserByUsername(testUsername));
     }
 
