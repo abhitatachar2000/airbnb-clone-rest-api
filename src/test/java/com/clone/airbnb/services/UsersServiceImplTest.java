@@ -97,11 +97,6 @@ public class UsersServiceImplTest {
     }
 
     @Test
-    public void throwsUserFetchExceptionWhenInvalidEmailIsUsedForSearch() {
-        Assertions.assertThrows(UserFetchException.class, () -> usersServiceImpl.findUserByEmail("invalidEmailAddress"));
-    }
-
-    @Test
     public void returnsAnEmptyObjectIfNoUserIsFound() {
         when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.empty());
         UserEntity foundUser = usersServiceImpl.findUserByEmail("testUser@example.com").orElse(null);
@@ -132,18 +127,6 @@ public class UsersServiceImplTest {
         UserEntity result = usersServiceImpl.updateUserEmail("old.email@example.com", "new.email@example.com");
         Assertions.assertNotNull(result);
         Assertions.assertEquals("new.email@example.com", result.getUsername());
-    }
-
-    @Test
-    public void throwsUserUpdateExceptionWhenExistingEmailIsInvalid() {
-        Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersServiceImpl.updateUserEmail("invalidEmail", "new.email@example.com"));
-    }
-
-    @Test
-    public void throwsUserUpdateExceptionWhenNewEmailIsInvalid() {
-        Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersServiceImpl.updateUserEmail("old.email@example.com", "invalidEmail"));
     }
 
     @Test
@@ -178,12 +161,6 @@ public class UsersServiceImplTest {
         UserEntity result = usersServiceImpl.updateUserPassword("john.doe@example.com", "NewPassword@456");
         Assertions.assertNotNull(result);
         Assertions.assertEquals("NewPassword@456", result.getPassword());
-    }
-
-    @Test
-    public void throwsUserUpdateExceptionWhenPasswordEmailIsInvalid() {
-        Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersServiceImpl.updateUserPassword("invalidEmail", "NewPassword@123"));
     }
 
     @Test
@@ -224,12 +201,6 @@ public class UsersServiceImplTest {
         when(userRepository.findByEmail("john.doe@example.com")).thenReturn(Optional.of(userToDelete));
         
         Assertions.assertDoesNotThrow(() -> usersServiceImpl.deleteUser("john.doe@example.com"));
-    }
-
-    @Test
-    public void throwsUserDeletionExceptionWhenEmailIsInvalid() {
-        Assertions.assertThrows(UserDeletionException.class, 
-            () -> usersServiceImpl.deleteUser("invalidEmail"));
     }
 
     @Test

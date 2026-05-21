@@ -61,9 +61,6 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     @Override
     public Optional<UserEntity> findUserByEmail(String email) throws UserFetchException {
         try {
-            if (!isValidEmail(email)) {
-                throw new RuntimeException(String.format("Invalid email %s provided for search.", email));
-            }
             return userRepository.findByEmail(email);
         } catch (Exception e) {
             logger.error(String.format("Could not find user with email %s. The following error occurred: %s",
@@ -79,9 +76,6 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     public UserEntity updateUserEmail(String existingEmail, String updatedEmail)
             throws UserUpdateException {
         try {
-            if (!isValidEmail(existingEmail) || !isValidEmail(updatedEmail)) {
-                throw new RuntimeException("Could not process email update. Invalid email (existing or new) provided.");
-            }
             UserEntity foundUser = findUserByEmail(existingEmail).orElse(null);
             if (foundUser == null) {
                 throw new RuntimeException(String.format("Could not find existing user with email address %s.", existingEmail));
@@ -103,9 +97,6 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     public UserEntity updateUserPassword(String email, String newPassword)
         throws UserUpdateException {
         try {
-            if (!isValidEmail(email)) {
-                throw new RuntimeException(String.format("Provided email %s is invalid.", email));
-            }
             UserEntity foundUser = userRepository.findByEmail(email).orElse(null);
             if (foundUser == null) {
                 throw new RuntimeException(String.format("Could not find existing user with email %s.", email));
@@ -127,9 +118,6 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     @Override
     public void deleteUser(String email) throws UserDeletionException {
         try {
-            if (!isValidEmail(email)) {
-                throw new RuntimeException(String.format("Provided email %s is invalid.", email));
-            }
             UserEntity foundUser = userRepository.findByEmail(email).orElse(null);
             if (foundUser == null) {
                 throw new RuntimeException(String.format("Could not find existing user with email %s.", email));
@@ -154,12 +142,5 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
             throw new UsernameNotFoundException(String.format("Could not load user, following error occurred: %s",
                    exp.getMessage()));
         }
-    }
-
-    private boolean isValidEmail(String email) {
-        if (email == null) return false;
-        Pattern emailPattern = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$");
-        Matcher matcher = emailPattern.matcher(email);
-        return matcher.matches();
     }
 }

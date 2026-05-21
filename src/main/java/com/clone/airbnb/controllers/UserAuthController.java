@@ -1,7 +1,11 @@
 package com.clone.airbnb.controllers;
 
+import java.time.Instant;
 import java.util.Map;
 
+import com.clone.airbnb.controllers.helper.ErrorResponse;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -61,7 +65,7 @@ public class UserAuthController {
                     content = {
                             @Content(
                                     mediaType = "application/json",
-                                    schema = @Schema(implementation = String.class)
+                                    schema = @Schema(implementation = ErrorResponse.class)
                             )
                     }
             ),
@@ -70,15 +74,14 @@ public class UserAuthController {
                     content = {
                         @Content(
                                 mediaType = "application/json",
-                                schema = @Schema(implementation = String.class)
+                                schema = @Schema(implementation = ErrorResponse.class)
                         )
                     }
             )
     })
     public ResponseEntity<?> signUp(
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "User details.", required = true, content = @Content(schema = @Schema(implementation = UserDTO.class))) @RequestBody UserDTO user,
-            @Parameter(description = "Is the user an admin?", content = @Content(schema = @Schema(implementation = String.class)), example = "true or false") @RequestParam Boolean isAdmin)
-    {
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "User details.", required = true, content = @Content(schema = @Schema(implementation = UserDTO.class))) @Valid @RequestBody UserDTO user,
+            @Parameter(description = "Is the user an admin?", content = @Content(schema = @Schema(implementation = String.class)), example = "true or false") @RequestParam Boolean isAdmin) throws JsonProcessingException {
         try {
             logger.info(String.format("Received request to create a new user with email: %s", user.getEmail()));
             UserDTO createdUser = authService.signUp(user, isAdmin);
@@ -86,9 +89,14 @@ public class UserAuthController {
             return ResponseEntity.status(HttpStatus.OK).body(om.writeValueAsString(createdUser));
         } catch (Exception e) {
             logger.error(String.format("Creating a new user with email %s failed. The following user occurred: %s", user.getEmail(), e.getMessage()), e);
+            ErrorResponse error = new ErrorResponse();
+            error.setTimestamp(Instant.now().toString());
+            error.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.toString());
+            error.setError(String.format(SIGNUP_INTERNAL_SERVER_ERROR, e.getMessage()));
+            error.setPath("/api/v1/auth/signup");
             return ResponseEntity
                     .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(String.format(SIGNUP_INTERNAL_SERVER_ERROR, e.getMessage()));
+                    .body(om.writeValueAsString(error));
         }
     }
 
@@ -101,6 +109,14 @@ public class UserAuthController {
                     content = @Content(
                         mediaType = "application/json",
                         schema = @Schema(implementation = Map.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Bad Request",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = String.class)
                     )
             ),
             @ApiResponse(
@@ -121,17 +137,27 @@ public class UserAuthController {
             )
     })
     public ResponseEntity<?> login(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Login credentials", required = true, content = @Content(schema = @Schema(implementation = LoginDTO.class)))
-                                       @RequestBody LoginDTO loginObject) {
+                                       @RequestBody @Valid LoginDTO loginObject) throws JsonProcessingException {
         try {
             Map<String, String> tokens = authService.login(loginObject);
             return ResponseEntity.status(200).body(om.writeValueAsString(tokens));
         } catch (BadCredentialsException | UsernameNotFoundException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Unauthorized access. Please check the username or password");
+            ErrorResponse error = new ErrorResponse();
+            error.setTimestamp(Instant.now().toString());
+            error.setStatus(HttpStatus.UNAUTHORIZED.toString());
+            error.setError("Unauthorized access. Please check the username or password");
+            error.setPath("api/v1/auth/login");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(om.writeValueAsString(error));
         }
         catch (Exception e) {
-            String error = String.format(LOGIN_INTERNAL_SERVER_ERROR, loginObject.getEmail(), e.getMessage());
-            logger.error(error, e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+            String errorMsg = String.format(LOGIN_INTERNAL_SERVER_ERROR, loginObject.getEmail(), e.getMessage());
+            logger.error(errorMsg, e);
+            ErrorResponse error = new ErrorResponse();
+            error.setTimestamp(Instant.now().toString());
+            error.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.toString());
+            error.setError(errorMsg);
+            error.setPath("api/v1/auth/login");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(om.writeValueAsString(error));
         }
     }
 }

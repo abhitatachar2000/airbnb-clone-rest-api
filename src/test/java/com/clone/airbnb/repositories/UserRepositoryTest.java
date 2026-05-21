@@ -43,11 +43,11 @@ public class UserRepositoryTest extends AbstractPostgresContainerTest {
     @Test
     void shouldInsertNewValidUserUsingCustomRepositoryInsert() {
         assertThat(userRepository.findAll()).isEmpty();
-        UserEntity newUser = getUserEntity("janet.doe@example.com", "insertPassword@123");
+        UserEntity newUser = getUserEntity("jhon.doe@example.com", "testPassword@123");
         userRepository.insert(newUser);
 
         assertThat(userRepository.findAll()).hasSize(1);
-        Assertions.assertEquals("janet.doe@example.com", userRepository.findAll().getFirst().getUsername());
+        Assertions.assertEquals("jhon.doe@example.com", userRepository.findAll().getFirst().getUsername());
     }
 
     @Test
