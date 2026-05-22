@@ -2,6 +2,7 @@ package com.clone.airbnb.security;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
@@ -29,6 +30,7 @@ import com.clone.airbnb.dto.UserDTO;
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Gender;
 import com.clone.airbnb.enums.Roles;
+import com.clone.airbnb.exceptions.auth.TokenExpiredException;
 import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.clone.airbnb.services.UsersServiceImpl;
 
@@ -129,44 +131,55 @@ public class AuthServiceImplTest {
     }
 
     @Test
-    public void refreshTokenReturnsNewAccessTokenWhenValid() {
+    public void refreshTokenReturnsNewAccessTokenWhenValid() throws TokenExpiredException {
         String oldToken = "refresh";
         Long id = 5L;
         UserEntity user = getUserEntity("u@u.com", "pw");
+        when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() + 10000));
         when(jwtService.getUserIDFromJwtToken(oldToken)).thenReturn(id);
         when(usersService.findUserById(id)).thenReturn(Optional.of(user));
         when(jwtService.getAccessToken(user)).thenReturn("newAccess");
 
-        String result = authService.refreshToken(oldToken);
-        Assertions.assertEquals("newAccess", result);
+        Map<String, String> result = authService.refreshToken(oldToken);
+        Assertions.assertEquals("newAccess", result.get("accessToken"));
     }
 
     @Test
-    public void refreshTokenThrowsExceptionWhenJwtServiceFails() {
+    public void refreshTokenThrowsExceptionWhenJwtServiceFails() throws TokenExpiredException {
         String oldToken = "bad";
+        when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() + 10000));
         when(jwtService.getUserIDFromJwtToken(oldToken)).thenThrow(new RuntimeException("bad token"));
-        Assertions.assertThrows(RuntimeException.class, () -> authService.refreshToken(oldToken));
+        Assertions.assertThrows(RuntimeException.class, () -> { authService.refreshToken(oldToken); });
     }
 
     @Test
-    public void refreshTokenThrowExceptionWhenAccessTokenGenerationFails() {
+    public void refreshTokenThrowExceptionWhenAccessTokenGenerationFails() throws TokenExpiredException {
         String oldToken = "refresh";
         Long id = 10L;
+        when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() + 10000));
         when(jwtService.getUserIDFromJwtToken(oldToken)).thenReturn(id);
         when(usersService.findUserById(id)).thenReturn(Optional.empty());
         when(jwtService.getAccessToken(null)).thenThrow(new RuntimeException("no user"));
-        Assertions.assertThrows(RuntimeException.class, () -> authService.refreshToken(oldToken));
+        Assertions.assertThrows(RuntimeException.class, () -> { authService.refreshToken(oldToken); });
     }
 
     @Test
-    public void refreshTokenThrowsExceptionWhenJwtServiceFailsEvenWithValidUser() {
+    public void refreshTokenThrowsExceptionWhenJwtServiceFailsEvenWithValidUser() throws TokenExpiredException {
         String oldToken = "refresh";
         Long id = 11L;
         UserEntity user = getUserEntity("foo@bar.com", "pw");
+        when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() + 10000));
         when(jwtService.getUserIDFromJwtToken(oldToken)).thenReturn(id);
         when(usersService.findUserById(id)).thenReturn(Optional.of(user));
         when(jwtService.getAccessToken(user)).thenThrow(new RuntimeException("generation error"));
-        Assertions.assertThrows(RuntimeException.class, () -> authService.refreshToken(oldToken));
+        Assertions.assertThrows(RuntimeException.class, () -> { authService.refreshToken(oldToken); });
+    }
+
+    @Test
+    public void refreshTokenThrowsTokenExpiredWhenRefreshTokenExpired() throws TokenExpiredException {
+        String oldToken = "expiredRefresh";
+        when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() - 10000));
+        Assertions.assertThrows(TokenExpiredException.class, () -> { authService.refreshToken(oldToken); });
     }
 
     @Test

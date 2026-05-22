@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Map;
 
 import com.clone.airbnb.controllers.helper.ErrorResponse;
+import com.clone.airbnb.dto.RefreshTokenDTO;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -157,6 +158,38 @@ public class UserAuthController {
             error.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.toString());
             error.setError(errorMsg);
             error.setPath("api/v1/auth/login");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(om.writeValueAsString(error));
+        }
+    }
+
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200",
+                description = "Refresh token exchanged for access token successfully.",
+                content = @Content(schema = @Schema(implementation = Map.class))
+            ),
+            @ApiResponse(responseCode = "400",
+                description = "Bad Request",
+                content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+            ),
+            @ApiResponse(responseCode = "500",
+                description = "Internal Server Error",
+                content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @PostMapping("/tokenRefresh")
+    public ResponseEntity<?> tokenRefresh(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Provide current refesh token")
+               @RequestBody @Valid RefreshTokenDTO refreshTokenDTO) throws JsonProcessingException {
+        try {
+            String refreshToken = refreshTokenDTO.getRefreshToken();
+            Map<String, String> newAccessTokenPayload = authService.refreshToken(refreshToken);
+            return ResponseEntity.status(HttpStatus.OK).body(om.writeValueAsString(newAccessTokenPayload));
+        } catch (Exception e) {
+            String errorMsg = String.format("Could not refresh token. Following error occurred: %s", e.getMessage());
+            logger.error(errorMsg, e);
+            ErrorResponse error = new ErrorResponse();
+            error.setTimestamp(Instant.now().toString());
+            error.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.toString());
+            error.setError(errorMsg);
+            error.setPath("/api/v1/auth/tokenRefresh");
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(om.writeValueAsString(error));
         }
     }

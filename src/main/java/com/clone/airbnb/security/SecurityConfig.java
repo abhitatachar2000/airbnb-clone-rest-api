@@ -32,6 +32,7 @@ public class SecurityConfig {
                                     "/docs/**",
                                     "/api/v1/auth/signup",
                                     "/api/v1/auth/login",
+                                    "/api/v1/auth/tokenRefresh",
                                     "/error" ).permitAll() // excluding the health check, docs and signup endpoints from authentication.
                             .anyRequest().authenticated();
                 }).addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

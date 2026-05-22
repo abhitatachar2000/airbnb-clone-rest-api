@@ -2,6 +2,7 @@ package com.clone.airbnb.security;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Date;
 import java.util.Optional;
 import java.util.Set;
 
@@ -80,6 +81,7 @@ public class JWTAuthFilterTest {
         String token = "valid.jwt.token";
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
         when(jwtService.getUserIDFromJwtToken(token)).thenReturn(1L);
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
 
         UserEntity user = getUserEntity("john.doe@example.com", "password");
         user.setId(1L);
@@ -115,6 +117,7 @@ public class JWTAuthFilterTest {
         user.setId(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(jwtService.getAuthoritiesFromJwtToken(token)).thenReturn(Set.of());
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
 
         Assertions.assertThrows(java.io.IOException.class, () -> jwtAuthFilter.doFilterInternal(request, response, filterChain));
         verify(filterChain, never()).doFilter(any(), any());
@@ -131,5 +134,22 @@ public class JWTAuthFilterTest {
                 Instant.now().toString(),
                 Set.of(Roles.USER)
         );
+    }
+
+    @Test
+    public void doFilterInternalWithExpiredToken_throwsIOException() throws Exception {
+        String token = "expired.jwt.token";
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(jwtService.getUserIDFromJwtToken(token)).thenReturn(1L);
+
+        UserEntity user = getUserEntity("expired.user@example.com", "password");
+        user.setId(1L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        // token expiry in the past
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().minusSeconds(3600)));
+
+        Assertions.assertThrows(java.io.IOException.class, () -> jwtAuthFilter.doFilterInternal(request, response, filterChain));
+        verify(filterChain, never()).doFilter(any(), any());
+        Assertions.assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }

@@ -4,6 +4,7 @@ import com.clone.airbnb.dto.LoginDTO;
 import com.clone.airbnb.dto.UserDTO;
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Roles;
+import com.clone.airbnb.exceptions.auth.TokenExpiredException;
 import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.clone.airbnb.security.interfaces.AuthService;
 import com.clone.airbnb.services.UsersServiceImpl;
@@ -74,11 +75,19 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public String refreshToken(String token) {
+    public Map<String, String> refreshToken(String token) throws TokenExpiredException {
         try {
+            if (isRefreshTokenExpired(token)) {
+                throw new TokenExpiredException("Refresh token has expired");
+            }
             Long userId = jwtService.getUserIDFromJwtToken(token);
             UserEntity userEntity = usersService.findUserById(userId).orElse(null);
-            return jwtService.getAccessToken(userEntity);
+            String accessToken = jwtService.getAccessToken(userEntity);
+            Map<String, String> accessTokenPayload = new HashMap<>();
+            accessTokenPayload.put("accessToken", accessToken);
+            return accessTokenPayload;
+        } catch (TokenExpiredException e) {
+            throw e;
         } catch (Exception e) {
             String error = String.format(
                     "Error generating access token from refresh token. The following error occurred: %s",
@@ -87,6 +96,17 @@ public class AuthServiceImpl implements AuthService {
             logger.error(error);
             throw new RuntimeException(error);
         }
+    }
+
+    private Boolean isRefreshTokenExpired(String token) {
+        Date tokenExpiresAt = jwtService.getTokenExpiry(token);
+        Date currentDateTime = new Date();
+
+        if (currentDateTime.after(tokenExpiresAt)) {
+            return true;
+        }
+
+        return false;
     }
 
     private UserEntity convertUserDtoToEntity(UserDTO user, Boolean isAdmin) {

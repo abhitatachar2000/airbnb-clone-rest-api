@@ -1,6 +1,7 @@
 package com.clone.airbnb.security;
 
 import java.io.IOException;
+import java.util.Date;
 import java.util.Set;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.clone.airbnb.entities.UserEntity;
+import com.clone.airbnb.exceptions.auth.TokenExpiredException;
 import com.clone.airbnb.repositories.UserRepository;
 import com.clone.airbnb.security.interfaces.JWTService;
 
@@ -44,6 +46,9 @@ public class JWTAuthFilter extends OncePerRequestFilter {
             if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserEntity user = userRepository.findById(userId).orElse(null);
                 if (user != null) {
+                    if (isJwtExpired(jwt)) {
+                        throw new TokenExpiredException("The incoming JWT Tokwn has expired");
+                    }
                     Set<GrantedAuthority> authorities = jwtServiceImpl.getAuthoritiesFromJwtToken(jwt);
                     if (authorities != null && !authorities.isEmpty()) {
                         UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
@@ -69,5 +74,16 @@ public class JWTAuthFilter extends OncePerRequestFilter {
             logger.error(error);
             throw new IOException(error, e);
         }
+    }
+
+    private boolean isJwtExpired(String jwt) {
+        Date tokenExpiry = jwtServiceImpl.getTokenExpiry(jwt);
+        Date currentDateTime = new Date();
+
+        if (tokenExpiry == null) {
+            return true;
+        }
+
+        return tokenExpiry.before(currentDateTime);
     }
 }
