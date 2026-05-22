@@ -92,7 +92,7 @@ public class JWTAuthFilterTest {
 
         verify(filterChain).doFilter(request, response);
         Assertions.assertNotNull(SecurityContextHolder.getContext().getAuthentication());
-        Assertions.assertEquals(user.getUsername(), SecurityContextHolder.getContext().getAuthentication().getName());
+        Assertions.assertSame(user, SecurityContextHolder.getContext().getAuthentication().getPrincipal());
         Assertions.assertEquals(1, SecurityContextHolder.getContext().getAuthentication().getAuthorities().size());
     }
 
