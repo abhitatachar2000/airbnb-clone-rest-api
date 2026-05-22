@@ -19,6 +19,7 @@ import com.clone.airbnb.repositories.UserRepository;
 import com.clone.airbnb.security.interfaces.JWTService;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.clone.airbnb.dto.LoginDTO;
@@ -47,7 +48,7 @@ public class UserAuthControllerTest {
     public void signUpReturnsCreatedUserWhenServiceSucceeds() throws Exception {
         UserDTO requestUser = new UserDTO();
         requestUser.setEmail("test@example.com");
-        requestUser.setPassword("password123");
+        requestUser.setPassword("Password@12345");
         requestUser.setFirstName("Test");
         requestUser.setLastName("User");
 
@@ -70,7 +71,7 @@ public class UserAuthControllerTest {
     public void signUpReturnsInternalServerErrorWhenServiceThrows() throws Exception {
         UserDTO requestUser = new UserDTO();
         requestUser.setEmail("error@example.com");
-        requestUser.setPassword("password123");
+        requestUser.setPassword("Password@12345");
 
         when(authService.signUp(any(UserDTO.class), eq(Boolean.FALSE)))
                 .thenThrow(new RuntimeException("unexpected failure"));
@@ -80,14 +81,14 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestUser)))
                 .andExpect(status().isInternalServerError())
-                .andExpect(content().string("Creating a new user failed due to an internal error. Following error occurred: unexpected failure"));
+                .andExpect(jsonPath("$.error").value("Creating a new user failed due to an internal error. Following error occurred: unexpected failure"));
     }
 
     @Test
     public void signUpReturnsBadRequestErrorWhenIncorrectQueryParam() throws Exception {
         UserDTO requestUser = new UserDTO();
         requestUser.setEmail("error@example.com");
-        requestUser.setPassword("password123");
+        requestUser.setPassword("Password@12345");
 
         mockMvc.perform(post("/api/v1/auth/signup")
                 .param("isAdmin", "dummy")
@@ -96,10 +97,64 @@ public class UserAuthControllerTest {
     }
 
     @Test
+    public void signUpReturnsBadRequestWhenRequestBodyHasInvalidEmail() throws Exception {
+        UserDTO requestUser = new UserDTO();
+        requestUser.setEmail("invalid-email");
+        requestUser.setPassword("Password@12345");
+        requestUser.setFirstName("Test");
+        requestUser.setLastName("User");
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .param("isAdmin", "false")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestUser)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    public void signUpReturnsBadRequestWhenRequestBodyHasWeakPassword() throws Exception {
+        UserDTO requestUser = new UserDTO();
+        requestUser.setEmail("test@example.com");
+        requestUser.setPassword("weakpass");
+        requestUser.setFirstName("Test");
+        requestUser.setLastName("User");
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .param("isAdmin", "false")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestUser)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    public void loginReturnsBadRequestWhenRequestBodyHasInvalidEmail() throws Exception {
+        LoginDTO loginDTO = new LoginDTO();
+        loginDTO.setEmail("invalid-email");
+        loginDTO.setPassword("Password@12345");
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginDTO)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    public void loginReturnsBadRequestWhenRequestBodyHasWeakPassword() throws Exception {
+        LoginDTO loginDTO = new LoginDTO();
+        loginDTO.setEmail("test@example.com");
+        loginDTO.setPassword("weakpass");
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginDTO)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     public void loginReturnsTokensWhenServiceSucceeds() throws Exception {
         LoginDTO loginDTO = new LoginDTO();
         loginDTO.setEmail("test@example.com");
-        loginDTO.setPassword("password123");
+        loginDTO.setPassword("Password@12345");
 
         Map<String, String> tokens = Map.of("access_token", "token123", "refresh_token", "refresh123");
 
@@ -116,7 +171,7 @@ public class UserAuthControllerTest {
     public void loginReturnsInternalServerErrorWhenServiceThrows() throws Exception {
         LoginDTO loginDTO = new LoginDTO();
         loginDTO.setEmail("error@example.com");
-        loginDTO.setPassword("password123");
+        loginDTO.setPassword("Password@12345");
 
         when(authService.login(any(LoginDTO.class)))
                 .thenThrow(new RuntimeException("login failed"));
@@ -125,14 +180,14 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginDTO)))
                 .andExpect(status().isInternalServerError())
-                .andExpect(content().string("Failed to login user with username error@example.com. Following error occurred: login failed"));
+                .andExpect(jsonPath("$.error").value("Failed to login user with username error@example.com. Following error occurred: login failed"));
     }
 
     @Test
     public void loginReturnsUnauthorizedWhenBadCredentials() throws Exception {
         LoginDTO loginDTO = new LoginDTO();
         loginDTO.setEmail("bad@example.com");
-        loginDTO.setPassword("wrong");
+        loginDTO.setPassword("WrongPassword@12345");
 
         when(authService.login(any(LoginDTO.class)))
                 .thenThrow(new BadCredentialsException("bad credentials"));
@@ -141,14 +196,14 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginDTO)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().string("Unauthorized access. Please check the username or password"));
+                .andExpect(jsonPath("$.error").value("Unauthorized access. Please check the username or password"));
     }
 
     @Test
     public void loginReturnsUnauthorizedWhenUsernameNotFound() throws Exception {
         LoginDTO loginDTO = new LoginDTO();
         loginDTO.setEmail("notfound@example.com");
-        loginDTO.setPassword("password");
+        loginDTO.setPassword("Password@12345");
 
         when(authService.login(any(LoginDTO.class)))
                 .thenThrow(new UsernameNotFoundException("user not found"));
@@ -157,6 +212,6 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginDTO)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().string("Unauthorized access. Please check the username or password"));
+                .andExpect(jsonPath("$.error").value("Unauthorized access. Please check the username or password"));
     }
 }

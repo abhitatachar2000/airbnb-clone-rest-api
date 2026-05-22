@@ -28,7 +28,12 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable()) // we don't need this now cause we don't have a UI and I don't want to restrict POST, PUT and DELETE calls.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers("/api/v1/health", "/docs/**", "/api/v1/auth/signup", "/api/v1/auth/login").permitAll() // excluding the health check, docs and signup endpoints from authentication.
+                    auth.requestMatchers("/api/v1/health",
+                                    "/docs/**",
+                                    "/api/v1/auth/signup",
+                                    "/api/v1/auth/login",
+                                    "/api/v1/auth/tokenRefresh",
+                                    "/error" ).permitAll() // excluding the health check, docs and signup endpoints from authentication.
                             .anyRequest().authenticated();
                 }).addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

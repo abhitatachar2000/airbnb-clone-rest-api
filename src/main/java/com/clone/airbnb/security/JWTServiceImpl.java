@@ -10,6 +10,7 @@ import javax.crypto.SecretKey;
 
 import com.clone.airbnb.enums.Roles;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.JwtParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -115,6 +116,22 @@ public class JWTServiceImpl implements JWTService {
                     e.getMessage());
             logger.error(error);
             throw new RuntimeException(error);
+        }
+    }
+
+    @Override
+    public Date getTokenExpiry(String token) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(getSigningKey())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            return claims.getExpiration();
+        } catch (Exception e) {
+            logger.error(String.format("Error fetching exception for token. The following error: %s", e.getMessage()), e);
+            throw e;
         }
     }
 }
