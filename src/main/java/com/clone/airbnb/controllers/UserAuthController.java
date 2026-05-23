@@ -51,7 +51,7 @@ public class UserAuthController {
     @PostMapping("/signup")
     @Operation(summary = "Allows new users to signup.")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200",
+            @ApiResponse(responseCode = "201",
                 description = "A new user is successfully created.",
                     content = {
                         @Content(
@@ -87,7 +87,7 @@ public class UserAuthController {
             logger.info(String.format("Received request to create a new user with email: %s", user.getEmail()));
             UserDTO createdUser = authService.signUp(user, isAdmin);
             logger.info(String.format("Created new user with email %s", createdUser.getEmail()));
-            return ResponseEntity.status(HttpStatus.OK).body(om.writeValueAsString(createdUser));
+            return ResponseEntity.status(HttpStatus.CREATED).body(om.writeValueAsString(createdUser));
         } catch (Exception e) {
             logger.error(String.format("Creating a new user with email %s failed. The following user occurred: %s", user.getEmail(), e.getMessage()), e);
             ErrorResponse error = new ErrorResponse();

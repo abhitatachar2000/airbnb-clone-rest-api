@@ -149,8 +149,8 @@ public class JWTServiceImplTest {
                 .collect(Collectors.toSet());
 
         Assertions.assertEquals(2, obtainedAuthorities.size());
-        Assertions.assertTrue(authorityNames.contains(Roles.USER.name()));
-        Assertions.assertTrue(authorityNames.contains(Roles.ADMIN.name()));
+        Assertions.assertTrue(authorityNames.contains(String.format("ROLE_%s", Roles.USER.name())));
+        Assertions.assertTrue(authorityNames.contains(String.format("ROLE_%s", Roles.ADMIN.name())));
     }
 
     @Test

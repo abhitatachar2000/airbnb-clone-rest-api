@@ -1,7 +1,9 @@
 package com.clone.airbnb.services.interfaces;
 
+import java.util.List;
 import java.util.Optional;
 
+import com.clone.airbnb.dto.MinimalUserDTO;
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.clone.airbnb.exceptions.users.UserDeletionException;
@@ -9,6 +11,8 @@ import com.clone.airbnb.exceptions.users.UserFetchException;
 import com.clone.airbnb.exceptions.users.UserUpdateException;
 
 public interface UserServiceInterface {
+
+	List<MinimalUserDTO> retrieveAllUsers() throws UserFetchException;
 
 	UserEntity addNewUser(UserEntity newUser) throws UserCreationException;
 

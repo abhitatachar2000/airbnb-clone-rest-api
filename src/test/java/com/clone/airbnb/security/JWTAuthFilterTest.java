@@ -86,7 +86,7 @@ public class JWTAuthFilterTest {
         UserEntity user = getUserEntity("john.doe@example.com", "password");
         user.setId(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(jwtService.getAuthoritiesFromJwtToken(token)).thenReturn(Set.of(new SimpleGrantedAuthority(Roles.USER.name())));
+        when(jwtService.getAuthoritiesFromJwtToken(token)).thenReturn(Set.of(new SimpleGrantedAuthority(String.format("ROLE_%s", Roles.USER.name()))));
 
         jwtAuthFilter.doFilterInternal(request, response, filterChain);
 

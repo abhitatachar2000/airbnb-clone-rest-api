@@ -1,9 +1,10 @@
 package com.clone.airbnb.services;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+import com.clone.airbnb.dto.MinimalUserDTO;
 import jakarta.persistence.EntityExistsException;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -41,6 +42,29 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
         catch (Exception e) {
             logger.error(String.format("Creating a new user with email %s failed.", newUser.getUsername()), e);
             throw new UserCreationException(String.format("Creating a new user with email %s failed.", newUser.getUsername()));
+        }
+    }
+
+    @Override
+    public List<MinimalUserDTO> retrieveAllUsers() throws UserFetchException {
+        try {
+            List<UserEntity> allUsers = userRepository.findAll();
+            List<MinimalUserDTO> minimalUsers = new ArrayList<>();
+
+            allUsers.stream().forEach(user -> {
+                minimalUsers.add(new MinimalUserDTO(
+                        user.getFirstName(),
+                        user.getLastName(),
+                        user.getDateOfBirth(),
+                        user.getGender(),
+                        user.getUsername()
+                ));
+            });
+            return minimalUsers;
+        } catch (Exception e) {
+            String errorMessage = String.format("Could not fetch all users. Following exception occurred: %s", e.getMessage());
+            logger.error(errorMessage);
+            throw new UserFetchException(e.getMessage(), e);
         }
     }
 

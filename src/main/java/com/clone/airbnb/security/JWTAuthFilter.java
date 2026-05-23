@@ -52,7 +52,7 @@ public class JWTAuthFilter extends OncePerRequestFilter {
                     Set<GrantedAuthority> authorities = jwtServiceImpl.getAuthoritiesFromJwtToken(jwt);
                     if (authorities != null && !authorities.isEmpty()) {
                         UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                                user.getUsername(),
+                                user,
                                 null,
                                 authorities
                         );

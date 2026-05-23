@@ -109,7 +109,7 @@ public class JWTServiceImpl implements JWTService {
                     .collect(Collectors.toSet());
 
             return roles.stream()
-                    .map(role -> new SimpleGrantedAuthority(role.name()))
+                    .map(role -> new SimpleGrantedAuthority(String.format("ROLE_%s", role.name())))
                     .collect(Collectors.toSet());
         } catch (Exception e) {
             String error = String.format("Finding user roles from token failed. The following exception occurred %s",

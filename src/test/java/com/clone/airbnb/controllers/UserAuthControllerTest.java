@@ -63,7 +63,7 @@ public class UserAuthControllerTest {
                         .param("isAdmin", "true")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestUser)))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(content().json(objectMapper.writeValueAsString(responseUser)));
     }
 
