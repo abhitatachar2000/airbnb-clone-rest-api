@@ -5,16 +5,18 @@ import java.util.Optional;
 
 import com.clone.airbnb.dto.MinimalUserDTO;
 import com.clone.airbnb.entities.UserEntity;
+import com.clone.airbnb.exceptions.auth.UserExistsException;
 import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.clone.airbnb.exceptions.users.UserDeletionException;
 import com.clone.airbnb.exceptions.users.UserFetchException;
 import com.clone.airbnb.exceptions.users.UserUpdateException;
+import jakarta.persistence.PersistenceException;
 
 public interface UserServiceInterface {
 
 	List<MinimalUserDTO> retrieveAllUsers() throws UserFetchException;
 
-	UserEntity addNewUser(UserEntity newUser) throws UserCreationException;
+	UserEntity addNewUser(UserEntity newUser) throws UserExistsException, PersistenceException, UserCreationException;
 
 	Optional<UserEntity> findUserById(Long id) throws UserFetchException;
 

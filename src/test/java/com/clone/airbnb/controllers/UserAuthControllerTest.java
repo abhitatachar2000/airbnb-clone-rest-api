@@ -81,7 +81,7 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestUser)))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.error").value("Creating a new user failed due to an internal error. Following error occurred: unexpected failure"));
+                .andExpect(jsonPath("$.error").value("An internal error occurred"));
     }
 
     @Test
@@ -180,7 +180,7 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginDTO)))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.error").value("Failed to login user with username error@example.com. Following error occurred: login failed"));
+                .andExpect(jsonPath("$.error").value("An internal error occurred"));
     }
 
     @Test
@@ -196,7 +196,7 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginDTO)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Unauthorized access. Please check the username or password"));
+                .andExpect(jsonPath("$.error").value("Unauthorized access. Please check credentials."));
     }
 
     @Test
@@ -212,6 +212,6 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginDTO)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Unauthorized access. Please check the username or password"));
+                .andExpect(jsonPath("$.error").value("Unauthorized access. Please check credentials."));
     }
 }

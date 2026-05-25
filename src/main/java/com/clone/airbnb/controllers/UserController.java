@@ -2,8 +2,6 @@ package com.clone.airbnb.controllers;
 import com.clone.airbnb.controllers.helper.ErrorResponse;
 import com.clone.airbnb.dto.MinimalUserDTO;
 import com.clone.airbnb.services.interfaces.UserServiceInterface;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -26,7 +24,6 @@ import java.util.List;
 @RequestMapping("api/v1/users")
 public class UserController {
     private final UserServiceInterface userService;
-    private final ObjectMapper om = new ObjectMapper();
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -36,19 +33,8 @@ public class UserController {
             @ApiResponse(responseCode = "500", description = "Internal Server Error", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @GetMapping()
-    public ResponseEntity<?> getAllUsers() throws JsonProcessingException {
-        try {
-            List<MinimalUserDTO> allUsers = userService.retrieveAllUsers();
-            return ResponseEntity.status(HttpStatus.OK).body(om.writeValueAsString(allUsers));
-        } catch (Exception e) {
-            String errorMsg = String.format("Fetching all users failed. Following error occurred: %s", e.getMessage());
-            logger.error(errorMsg);
-            ErrorResponse error = new ErrorResponse();
-            error.setTimestamp(Instant.now().toString());
-            error.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.toString());
-            error.setError(errorMsg);
-            error.setPath("/api/v1/users");
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(om.writeValueAsString(error));
-        }
+    public ResponseEntity<?> getAllUsers() {
+        List<MinimalUserDTO> allUsers = userService.retrieveAllUsers();
+        return ResponseEntity.status(HttpStatus.OK).body(allUsers);
     }
 }

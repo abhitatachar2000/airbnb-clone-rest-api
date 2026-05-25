@@ -30,7 +30,11 @@ import com.clone.airbnb.dto.UserDTO;
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Gender;
 import com.clone.airbnb.enums.Roles;
-import com.clone.airbnb.exceptions.auth.TokenExpiredException;
+import com.clone.airbnb.exceptions.auth.LoginException;
+import com.clone.airbnb.exceptions.auth.TokenParsingException;
+import com.clone.airbnb.exceptions.auth.TokenRefreshClientException;
+import com.clone.airbnb.exceptions.auth.TokenRefreshException;
+import com.clone.airbnb.exceptions.auth.UnauthorisedLoginException;
 import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.clone.airbnb.services.UsersServiceImpl;
 
@@ -56,7 +60,7 @@ public class AuthServiceImplTest {
 
     // ---------- signUp tests ----------
     @Test
-    public void signUpCreatesNewUserSuccessfully() {
+    public void signUpCreatesNewUserSuccessfully() throws Exception {
         UserDTO request = getUserDTO("alice@example.com", "plainPwd123");
         when(passwordManager.encodePassword(request.getPassword())).thenReturn("encodedPwd");
 
@@ -74,7 +78,7 @@ public class AuthServiceImplTest {
     }
 
     @Test
-    public void signUpCreatesAdminWhenFlagTrue() {
+    public void signUpCreatesAdminWhenFlagTrue() throws Exception {
         UserDTO request = getUserDTO("bob@example.com", "pwd");
         when(passwordManager.encodePassword(request.getPassword())).thenReturn("enc");
         ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
@@ -87,16 +91,16 @@ public class AuthServiceImplTest {
     }
 
     @Test
-    public void signUpThrowsExceptionWhenEmailAlreadyExists() {
+    public void signUpThrowsExceptionWhenEmailAlreadyExists() throws Exception {
         UserDTO request = getUserDTO("existing@example.com", "pwd");
         when(passwordManager.encodePassword(anyString())).thenReturn("encodedPwd");
         when(usersService.addNewUser(any(UserEntity.class))).thenThrow(new EntityExistsException());
 
-        Assertions.assertThrows(UserCreationException.class, () -> authService.signUp(request, false));
+        Assertions.assertThrows(EntityExistsException.class, () -> authService.signUp(request, false));
     }
 
     @Test
-    public void signUpWrapsAnyOtherException() {
+    public void signUpWrapsAnyOtherException() throws Exception {
         UserDTO request = getUserDTO("c@example.com", "pwd");
         when(passwordManager.encodePassword(anyString())).thenReturn("enc");
         when(usersService.addNewUser(any(UserEntity.class))).thenThrow(new RuntimeException("oops"));
@@ -104,7 +108,7 @@ public class AuthServiceImplTest {
     }
 
     @Test
-    public void loginReturnsTokenPairsOnSuccess() {
+    public void loginReturnsTokenPairsOnSuccess() throws UnauthorisedLoginException, LoginException {
         LoginDTO login = new LoginDTO();
         login.setEmail("john@doe.com");
         login.setPassword("pass");
@@ -122,16 +126,46 @@ public class AuthServiceImplTest {
     }
 
     @Test
-    public void loginThrowsExceptionWhenAuthenticationFails() {
+    public void loginThrowsExceptionWhenAuthenticationFails() throws UnauthorisedLoginException, LoginException {
         LoginDTO login = new LoginDTO();
         login.setEmail("x@y.com");
         login.setPassword("pw");
         when(authenticationManager.authenticate(any())).thenThrow(new RuntimeException("invalid"));
-        Assertions.assertThrows(RuntimeException.class, () -> authService.login(login));
+        Assertions.assertThrows(LoginException.class, () -> authService.login(login));
     }
 
     @Test
-    public void refreshTokenReturnsNewAccessTokenWhenValid() throws TokenExpiredException {
+    public void loginThrowsExceptionIfPrincipalIsNotUserEntity() throws UnauthorisedLoginException, LoginException {
+        LoginDTO login = new LoginDTO();
+        login.setEmail("someone@x.com");
+        login.setPassword("pw");
+        Authentication auth = mock(Authentication.class);
+        when(auth.getPrincipal()).thenReturn(new Object());
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenReturn(auth);
+        Assertions.assertThrows(LoginException.class, () -> authService.login(login));
+    }
+
+    @Test
+    public void loginThrowsUnauthorisedLoginExceptionWhenAuthenticationFails() throws UnauthorisedLoginException, LoginException {
+        LoginDTO login = new LoginDTO();
+        login.setEmail("bad@ex.com");
+        login.setPassword("pw");
+        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("bad credentials"));
+        Assertions.assertThrows(UnauthorisedLoginException.class, () -> authService.login(login));
+    }
+
+    @Test
+    public void loginThrowsUnauthorisedLoginExceptionWhenUserNotFound() throws UnauthorisedLoginException, LoginException {
+        LoginDTO login = new LoginDTO();
+        login.setEmail("notfound@ex.com");
+        login.setPassword("pw");
+        when(authenticationManager.authenticate(any())).thenThrow(new UsernameNotFoundException("user not found"));
+        Assertions.assertThrows(UnauthorisedLoginException.class, () -> authService.login(login));
+    }
+
+    @Test
+    public void refreshTokenReturnsNewAccessTokenWhenValid() throws TokenRefreshException, TokenRefreshClientException, TokenParsingException {
         String oldToken = "refresh";
         Long id = 5L;
         UserEntity user = getUserEntity("u@u.com", "pw");
@@ -145,26 +179,26 @@ public class AuthServiceImplTest {
     }
 
     @Test
-    public void refreshTokenThrowsExceptionWhenJwtServiceFails() throws TokenExpiredException {
+    public void refreshTokenThrowsExceptionWhenJwtServiceFails() throws TokenParsingException, TokenRefreshException, TokenRefreshClientException {
         String oldToken = "bad";
         when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() + 10000));
         when(jwtService.getUserIDFromJwtToken(oldToken)).thenThrow(new RuntimeException("bad token"));
-        Assertions.assertThrows(RuntimeException.class, () -> { authService.refreshToken(oldToken); });
+        Assertions.assertThrows(TokenRefreshException.class, () -> { authService.refreshToken(oldToken); });
     }
 
     @Test
-    public void refreshTokenThrowExceptionWhenAccessTokenGenerationFails() throws TokenExpiredException {
+    public void refreshTokenThrowExceptionWhenAccessTokenGenerationFails() throws TokenParsingException, TokenRefreshException, TokenRefreshClientException {
         String oldToken = "refresh";
         Long id = 10L;
         when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() + 10000));
         when(jwtService.getUserIDFromJwtToken(oldToken)).thenReturn(id);
         when(usersService.findUserById(id)).thenReturn(Optional.empty());
         when(jwtService.getAccessToken(null)).thenThrow(new RuntimeException("no user"));
-        Assertions.assertThrows(RuntimeException.class, () -> { authService.refreshToken(oldToken); });
+        Assertions.assertThrows(TokenRefreshException.class, () -> { authService.refreshToken(oldToken); });
     }
 
     @Test
-    public void refreshTokenThrowsExceptionWhenJwtServiceFailsEvenWithValidUser() throws TokenExpiredException {
+    public void refreshTokenThrowsExceptionWhenJwtServiceFailsEvenWithValidUser() throws TokenParsingException, TokenRefreshException, TokenRefreshClientException {
         String oldToken = "refresh";
         Long id = 11L;
         UserEntity user = getUserEntity("foo@bar.com", "pw");
@@ -172,44 +206,14 @@ public class AuthServiceImplTest {
         when(jwtService.getUserIDFromJwtToken(oldToken)).thenReturn(id);
         when(usersService.findUserById(id)).thenReturn(Optional.of(user));
         when(jwtService.getAccessToken(user)).thenThrow(new RuntimeException("generation error"));
-        Assertions.assertThrows(RuntimeException.class, () -> { authService.refreshToken(oldToken); });
+        Assertions.assertThrows(TokenRefreshException.class, () -> { authService.refreshToken(oldToken); });
     }
 
     @Test
-    public void refreshTokenThrowsTokenExpiredWhenRefreshTokenExpired() throws TokenExpiredException {
+    public void refreshTokenThrowsTokenExpiredWhenRefreshTokenExpired() throws TokenParsingException, TokenRefreshException, TokenRefreshClientException {
         String oldToken = "expiredRefresh";
         when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() - 10000));
-        Assertions.assertThrows(TokenExpiredException.class, () -> { authService.refreshToken(oldToken); });
-    }
-
-    @Test
-    public void loginThrowsExceptionIfPrincipalIsNotUserEntity() {
-        LoginDTO login = new LoginDTO();
-        login.setEmail("someone@x.com");
-        login.setPassword("pw");
-        Authentication auth = mock(Authentication.class);
-        when(auth.getPrincipal()).thenReturn(new Object());
-        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
-                .thenReturn(auth);
-        Assertions.assertThrows(RuntimeException.class, () -> authService.login(login));
-    }
-
-    @Test
-    public void loginThrowsBadCredentialsExceptionWhenAuthenticationFails() {
-        LoginDTO login = new LoginDTO();
-        login.setEmail("bad@ex.com");
-        login.setPassword("pw");
-        when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("bad credentials"));
-        Assertions.assertThrows(BadCredentialsException.class, () -> authService.login(login));
-    }
-
-    @Test
-    public void loginThrowsUsernameNotFoundExceptionWhenUserNotFound() {
-        LoginDTO login = new LoginDTO();
-        login.setEmail("notfound@ex.com");
-        login.setPassword("pw");
-        when(authenticationManager.authenticate(any())).thenThrow(new UsernameNotFoundException("user not found"));
-        Assertions.assertThrows(UsernameNotFoundException.class, () -> authService.login(login));
+        Assertions.assertThrows(TokenRefreshClientException.class, () -> { authService.refreshToken(oldToken); });
     }
 
     private static UserDTO getUserDTO(String email, String password) {

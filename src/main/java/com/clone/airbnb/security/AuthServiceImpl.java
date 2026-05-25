@@ -4,17 +4,19 @@ import com.clone.airbnb.dto.LoginDTO;
 import com.clone.airbnb.dto.UserDTO;
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Roles;
-import com.clone.airbnb.exceptions.auth.TokenExpiredException;
+import com.clone.airbnb.exceptions.auth.*;
 import com.clone.airbnb.exceptions.users.UserCreationException;
+import com.clone.airbnb.exceptions.users.UserFetchException;
 import com.clone.airbnb.security.interfaces.AuthService;
+import com.clone.airbnb.security.interfaces.JWTService;
 import com.clone.airbnb.services.UsersServiceImpl;
+import com.clone.airbnb.services.interfaces.UserServiceInterface;
 import jakarta.persistence.EntityExistsException;
+import jakarta.persistence.PersistenceException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -26,32 +28,32 @@ import java.util.*;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
-    private final UsersServiceImpl usersService;
+    private final UserServiceInterface usersService;
     private final PasswordManager passwordManager;
     private final AuthenticationManager authenticationManager;
-    private final JWTServiceImpl jwtService;
+    private final JWTService jwtService;
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Override
-    public UserDTO signUp(UserDTO user, Boolean isAdmin) {
+    public UserDTO signUp(UserDTO user, Boolean isAdmin) throws Exception {
         try {
             UserEntity newUser = convertUserDtoToEntity(user, isAdmin);
             usersService.addNewUser(newUser);
             return user;
-        } catch (EntityExistsException e) {
-            throw new UserCreationException("User with provided email already exists.");
+        } catch (UserExistsException | PersistenceException | UserCreationException e) {
+            throw e;
         }
         catch (Exception e) {
             String error = String.format("Could not signup user with email %s because the following error occurred: %s",
                     user.getEmail(), e.getMessage());
             logger.error(error, e);
-            throw new UserCreationException(error);
+            throw new UserCreationException(error, e);
         }
     }
 
     @Override
-    public Map<String, String> login(LoginDTO loginDetails) {
+    public Map<String, String> login(LoginDTO loginDetails) throws UnauthorisedLoginException, LoginException {
         try {
             Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
                     loginDetails.getEmail(),
@@ -63,19 +65,19 @@ public class AuthServiceImpl implements AuthService {
             tokenDetails.put("refresh_token", jwtService.getRefreshToken(user));
             return tokenDetails;
         }
-        catch (BadCredentialsException | UsernameNotFoundException e) {
-            throw e; // I want to maintain the same exception to return a status 401 for these exception.
+        catch (DisabledException | LockedException | BadCredentialsException | UsernameNotFoundException e) {
+            throw new UnauthorisedLoginException(String.format("Login failed. %s", e.getMessage()), e);
         }
         catch (Exception e) {
             String error = String.format("Could not login user %s, the following error occurred: %s.",
                     loginDetails.getEmail(), e.getMessage());
             logger.error(error, e);
-            throw new RuntimeException(error);
+            throw new LoginException(error, e);
         }
     }
 
     @Override
-    public Map<String, String> refreshToken(String token) throws TokenExpiredException {
+    public Map<String, String> refreshToken(String token) throws TokenRefreshException, TokenRefreshClientException {
         try {
             if (isRefreshTokenExpired(token)) {
                 throw new TokenExpiredException("Refresh token has expired");
@@ -86,19 +88,21 @@ public class AuthServiceImpl implements AuthService {
             Map<String, String> accessTokenPayload = new HashMap<>();
             accessTokenPayload.put("accessToken", accessToken);
             return accessTokenPayload;
-        } catch (TokenExpiredException e) {
-            throw e;
+        } catch (TokenExpiredException | TokenParsingException | UserFetchException e) {
+            throw new TokenRefreshClientException(String.format(
+                    "Error generating access token from refresh token. The following error occurred: %s",
+                    e.getMessage()), e);
         } catch (Exception e) {
             String error = String.format(
                     "Error generating access token from refresh token. The following error occurred: %s",
                     e.getMessage()
             );
-            logger.error(error);
-            throw new RuntimeException(error);
+            logger.error(error, e);
+            throw new TokenRefreshException(error, e);
         }
     }
 
-    private Boolean isRefreshTokenExpired(String token) {
+    private Boolean isRefreshTokenExpired(String token) throws TokenParsingException {
         Date tokenExpiresAt = jwtService.getTokenExpiry(token);
         Date currentDateTime = new Date();
 

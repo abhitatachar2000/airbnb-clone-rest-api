@@ -13,10 +13,12 @@ databaseChangeLog:
                   last_name VARCHAR(50) NOT NULL,
                   date_of_birth DATE NOT NULL,
                   gender CHAR(1) NOT NULL,
-                  email VARCHAR(50) UNIQUE NOT NULL,
+                  email VARCHAR(50) NOT NULL,
                   password VARCHAR(255) NOT NULL,
                   created_at VARCHAR(50) NOT NULL,
 
+                  CONSTRAINT uq_users_email UNIQUE (email),
+              
                   CONSTRAINT chk_users_gender
                     CHECK (gender IN ('M','F','O')),
 

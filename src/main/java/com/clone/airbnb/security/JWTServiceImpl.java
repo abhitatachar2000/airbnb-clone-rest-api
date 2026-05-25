@@ -9,8 +9,8 @@ import java.util.stream.Collectors;
 import javax.crypto.SecretKey;
 
 import com.clone.airbnb.enums.Roles;
+import com.clone.airbnb.exceptions.auth.TokenParsingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.jsonwebtoken.JwtParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,7 +40,7 @@ public class JWTServiceImpl implements JWTService {
     private final ObjectMapper om = new ObjectMapper();
 
     @Override
-    public String getAccessToken(UserEntity userEntity) {
+    public String getAccessToken(UserEntity userEntity) throws RuntimeException {
         try {
             return Jwts.builder()
                     .subject(userEntity.getId().toString())
@@ -52,15 +52,15 @@ public class JWTServiceImpl implements JWTService {
                     .compact();
         } catch (Exception e) {
             String error = String.format("Generating access token failed. The following exception occurred %s",
-                    e.getMessage());
+                    e.getMessage(), e);
             logger.error(error);
-            throw new RuntimeException(error);
+            throw new RuntimeException("Generating access token failed", e);
 
         }
     }
 
     @Override
-    public String getRefreshToken(UserEntity userEntity) {
+    public String getRefreshToken(UserEntity userEntity) throws RuntimeException {
         try {
             return Jwts.builder()
                     .subject(userEntity.getId().toString())
@@ -70,14 +70,14 @@ public class JWTServiceImpl implements JWTService {
                     .compact();
         } catch (Exception e) {
             String error = String.format("Generating refresh token failed. The following exception occurred %s",
-                    e.getMessage());
+                    e.getMessage(), e);
             logger.error(error);
-            throw new RuntimeException(error);
+            throw new RuntimeException("Generating access token failed", e);
         }
     }
 
     @Override
-    public Long getUserIDFromJwtToken(String token) {
+    public Long getUserIDFromJwtToken(String token) throws TokenParsingException {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(getSigningKey())
@@ -90,12 +90,12 @@ public class JWTServiceImpl implements JWTService {
             String error = String.format("Finding user id from token failed. The following exception occurred %s",
                     e.getMessage());
             logger.error(error);
-            throw new RuntimeException(error);
+            throw new TokenParsingException(error);
         }
     }
 
     @Override
-    public Set<GrantedAuthority> getAuthoritiesFromJwtToken(String token) {
+    public Set<GrantedAuthority> getAuthoritiesFromJwtToken(String token) throws TokenParsingException {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(getSigningKey())
@@ -115,12 +115,12 @@ public class JWTServiceImpl implements JWTService {
             String error = String.format("Finding user roles from token failed. The following exception occurred %s",
                     e.getMessage());
             logger.error(error);
-            throw new RuntimeException(error);
+            throw new TokenParsingException(error);
         }
     }
 
     @Override
-    public Date getTokenExpiry(String token) {
+    public Date getTokenExpiry(String token) throws TokenParsingException {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(getSigningKey())
@@ -131,7 +131,7 @@ public class JWTServiceImpl implements JWTService {
             return claims.getExpiration();
         } catch (Exception e) {
             logger.error(String.format("Error fetching exception for token. The following error: %s", e.getMessage()), e);
-            throw e;
+            throw new TokenParsingException(e.getMessage());
         }
     }
 }

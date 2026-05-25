@@ -1,16 +1,17 @@
 package com.clone.airbnb.security.interfaces;
 
-import com.clone.airbnb.entities.UserEntity;
-import com.clone.airbnb.enums.Roles;
-import org.springframework.security.core.GrantedAuthority;
-
 import java.util.Date;
 import java.util.Set;
 
+import org.springframework.security.core.GrantedAuthority;
+
+import com.clone.airbnb.entities.UserEntity;
+import com.clone.airbnb.exceptions.auth.TokenParsingException;
+
 public interface JWTService {
-    public String getAccessToken(UserEntity userEntity);
-    public String getRefreshToken(UserEntity userEntity);
-    public Long getUserIDFromJwtToken(String token);
-    public Set<GrantedAuthority> getAuthoritiesFromJwtToken(String token);
-    public Date getTokenExpiry(String Token);
+    public String getAccessToken(UserEntity userEntity) throws RuntimeException;
+    public String getRefreshToken(UserEntity userEntity) throws RuntimeException;
+    public Long getUserIDFromJwtToken(String token) throws TokenParsingException;
+    public Set<GrantedAuthority> getAuthoritiesFromJwtToken(String token) throws TokenParsingException;
+    public Date getTokenExpiry(String Token) throws TokenParsingException;
 }

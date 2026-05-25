@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Date;
 import java.util.Set;
 
+import com.clone.airbnb.exceptions.auth.TokenParsingException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -76,7 +77,7 @@ public class JWTAuthFilter extends OncePerRequestFilter {
         }
     }
 
-    private boolean isJwtExpired(String jwt) {
+    private boolean isJwtExpired(String jwt) throws TokenParsingException {
         Date tokenExpiry = jwtServiceImpl.getTokenExpiry(jwt);
         Date currentDateTime = new Date();
 

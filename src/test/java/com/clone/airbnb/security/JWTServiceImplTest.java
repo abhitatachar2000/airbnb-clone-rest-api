@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.clone.airbnb.exceptions.auth.TokenParsingException;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ public class JWTServiceImplTest {
     private UserEntity userEntity;
 
     @Test
-    void generatesAccessTokenAsExpected() {
+    void generatesAccessTokenAsExpected() throws RuntimeException {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
 
@@ -70,7 +71,7 @@ public class JWTServiceImplTest {
     }
 
     @Test
-    void generatesAccessTokenThrowsExceptionWhenInvalidSecret() {
+    void generatesAccessTokenThrowsExceptionWhenInvalidSecret() throws RuntimeException {
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey", null);
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
@@ -78,7 +79,7 @@ public class JWTServiceImplTest {
     }
 
     @Test
-    void generatesRefreshTokenAsExpected() {
+    void generatesRefreshTokenAsExpected() throws RuntimeException {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
 
@@ -104,7 +105,7 @@ public class JWTServiceImplTest {
     }
 
     @Test
-    void generatesRefreshTokenThrowsExceptionWhenInvalidSecret() {
+    void generatesRefreshTokenThrowsExceptionWhenInvalidSecret() throws RuntimeException {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey", null);
         testUser.setId(1L);
@@ -112,7 +113,7 @@ public class JWTServiceImplTest {
     }
 
     @Test
-    void returnsIdFromValidJwtToken() {
+    void returnsIdFromValidJwtToken() throws RuntimeException, TokenParsingException  {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
@@ -123,7 +124,7 @@ public class JWTServiceImplTest {
     }
 
     @Test
-    void throwsExceptionIfObtainingIdFromTokenFails() {
+    void throwsExceptionIfObtainingIdFromTokenFails() throws RuntimeException, TokenParsingException {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
@@ -131,11 +132,11 @@ public class JWTServiceImplTest {
         String obtainedToken = jwtService.getAccessToken(testUser);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
                 null );
-        Assertions.assertThrows(RuntimeException.class, () -> jwtService.getUserIDFromJwtToken(obtainedToken));
+        Assertions.assertThrows(TokenParsingException.class, () -> jwtService.getUserIDFromJwtToken(obtainedToken));
     }
 
     @Test
-    void returnsAuthoritiesFromValidJwtToken() {
+    void returnsAuthoritiesFromValidJwtToken() throws RuntimeException, TokenParsingException {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
@@ -154,7 +155,7 @@ public class JWTServiceImplTest {
     }
 
     @Test
-    void throwsExceptionIfObtainingAuthoritiesFromTokenFails() {
+    void throwsExceptionIfObtainingAuthoritiesFromTokenFails() throws RuntimeException, TokenParsingException {
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
         testUser.setId(1L);
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
@@ -163,7 +164,7 @@ public class JWTServiceImplTest {
         ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
                 null );
 
-        Assertions.assertThrows(RuntimeException.class, () -> jwtService.getAuthoritiesFromJwtToken(obtainedToken));
+        Assertions.assertThrows(TokenParsingException.class, () -> jwtService.getAuthoritiesFromJwtToken(obtainedToken));
     }
 
     private Claims decodeJwt(String token) {
