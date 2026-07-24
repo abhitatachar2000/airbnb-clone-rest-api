@@ -16,6 +16,8 @@ databaseChangeLog:
                   email VARCHAR(50) NOT NULL,
                   password VARCHAR(255) NOT NULL,
                   created_at VARCHAR(50) NOT NULL,
+                  is_updated BOOLEAN NOT NULL DEFAULT false,
+                  is_enabled BOOLEAN NOT NULL DEFAULT true,
 
                   CONSTRAINT uq_users_email UNIQUE (email),
               
@@ -44,3 +46,14 @@ databaseChangeLog:
                     REFERENCES users(id)
                     ON DELETE CASCADE
               );
+  - changeSet:
+      id: 001-update-users-table
+      author: abhishektatachar@gmail.com
+      changes:
+          - sql:
+              splitStatements: true
+              stripComments: true
+              sql: |
+                ALTER TABLE users DROP COLUMN is_updated;
+                ALTER TABLE users ADD COLUMN update_version INT NOT NULL;
+                ALTER TABLE users ADD COLUMN user_version INT NOT NULL;

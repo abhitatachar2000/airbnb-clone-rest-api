@@ -72,6 +72,25 @@ public class UserEntity implements UserDetails {
     @Enumerated(EnumType.STRING)
     private Set<Roles> roles;
 
+    @Setter
+    @Column(name = "isEnabled")
+    private boolean isEnabled;
+
+    @Getter
+    @Setter
+    @Column(name = "update_version")
+    private Integer updateVersion;
+
+    @Getter
+    @Setter
+    @Column(name = "user_version")
+    private Integer userVersion;
+
+    @Override
+    public boolean isEnabled() {
+        return this.isEnabled;
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         Set<Roles> grantedRoles = getRoles();
@@ -108,6 +127,33 @@ public class UserEntity implements UserDetails {
         this.password = password;
         this.createdAt = createdAt;
         this.roles = roles;
+        this.isEnabled = true;
+        this.updateVersion = 1;
+        this.userVersion = 1;
+    }
+
+    public UserEntity(String firstName,
+                      String lastName,
+                      LocalDate dateOfBirth,
+                      Gender gender,
+                      String email,
+                      String password,
+                      String createdAt,
+                      Set<Roles> roles,
+                      boolean isEnabled,
+                      Integer updateVersion,
+                      Integer userVersion) {
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.dateOfBirth = dateOfBirth;
+        this.gender = gender;
+        this.email = email;
+        this.password = password;
+        this.createdAt = createdAt;
+        this.roles = roles;
+        this.isEnabled = isEnabled;
+        this.updateVersion = updateVersion;
+        this.userVersion = userVersion;
     }
 
     public UserEntity() {}

@@ -13,8 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -72,8 +70,18 @@ public class UserAuthController {
                             )
                     }
             ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "User with same email exists.",
+                    content = {
+                            @Content(
+                                    mediaType = "application/json",
+                                    schema = @Schema(implementation = ErrorResponse.class)
+                            )
+                    }
+            ),
             @ApiResponse(responseCode = "500",
-                    description = "An internal error occurred when creating a new user",
+                    description = "An internal error occurred when creating a new user.",
                     content = {
                         @Content(
                                 mediaType = "application/json",
@@ -141,6 +149,10 @@ public class UserAuthController {
             @ApiResponse(responseCode = "400",
                 description = "Bad Request",
                 content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+            ),
+            @ApiResponse(responseCode = "401",
+                    description = "Attempted token refresh with an invalid token",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))
             ),
             @ApiResponse(responseCode = "500",
                 description = "Internal Server Error",

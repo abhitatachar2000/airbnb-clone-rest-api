@@ -2,10 +2,7 @@ package com.clone.airbnb.security;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Date;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import com.clone.airbnb.exceptions.auth.TokenParsingException;
@@ -54,6 +51,8 @@ public class JWTServiceImplTest {
         Date expiration = tokenClaims.getExpiration();
         Long subject = Long.valueOf(tokenClaims.getSubject());
         String email = tokenClaims.get("email").toString();
+        String updateVersion = tokenClaims.get("updateVersion").toString();
+        String userVersion = tokenClaims.get("userVersion").toString();
         HashSet roles = (HashSet) tokenClaims.get("roles", List.class)
                 .stream()
                 .map(role -> Roles.valueOf((String) role))
@@ -61,6 +60,8 @@ public class JWTServiceImplTest {
 
         Assertions.assertEquals(testUser.getId(), subject);
         Assertions.assertEquals(testUser.getUsername(), email);
+        Assertions.assertEquals(testUser.getUpdateVersion().toString(), updateVersion);
+        Assertions.assertEquals(testUser.getUserVersion().toString(), userVersion);
         Assertions.assertEquals(testUser.getRoles(), roles);
         Assertions.assertTrue(expiration.after(issuedAt));
 
@@ -91,12 +92,17 @@ public class JWTServiceImplTest {
 
         Claims tokenClaims = decodeJwt(obtainedRefreshToken);
         Long subject = Long.valueOf(tokenClaims.getSubject());
+        String updateVersion = tokenClaims.get("updateVersion").toString();
+        String userVersion = tokenClaims.get("userVersion").toString();
 
         Date issuedAt = tokenClaims.getIssuedAt();
         Date expiration = tokenClaims.getExpiration();
 
         Assertions.assertEquals(testUser.getId(), subject);
         Assertions.assertTrue(expiration.after(issuedAt));
+        Assertions.assertEquals(testUser.getUpdateVersion().toString(), updateVersion);
+        Assertions.assertEquals(testUser.getUserVersion().toString(), userVersion);
+
 
         long diffMillis = expiration.getTime() - issuedAt.getTime();
         long expectedMillis = 1000 * 60 * 60 * 24;
@@ -165,6 +171,32 @@ public class JWTServiceImplTest {
                 null );
 
         Assertions.assertThrows(TokenParsingException.class, () -> jwtService.getAuthoritiesFromJwtToken(obtainedToken));
+    }
+
+    @Test
+    void returnsVersionsFromValidJwtToken() throws TokenParsingException {
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(1L);
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
+                "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
+
+        String obtainedToken = jwtService.getAccessToken(testUser);
+        Map<String, Integer> versions = jwtService.getVersions(obtainedToken);
+        Assertions.assertEquals(versions.get("userVersion"), 1);
+        Assertions.assertEquals(versions.get("updateVersion"), 1);
+    }
+
+    @Test
+    void throwsExceptionIfObtainingVersionsFromTokenFails() throws RuntimeException, TokenParsingException {
+        UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
+        testUser.setId(1L);
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
+                "6JJNN8VVG0t5kBjGpzVTAM4lSE2jznXWogStiDvEYrj" );
+        String obtainedToken = jwtService.getAccessToken(testUser);
+        ReflectionTestUtils.setField(jwtService, "jwtSecretKey",
+                null );
+
+        Assertions.assertThrows(TokenParsingException.class, () -> jwtService.getVersions(obtainedToken));
     }
 
     private Claims decodeJwt(String token) {

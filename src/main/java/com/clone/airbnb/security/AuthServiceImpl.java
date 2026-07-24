@@ -9,9 +9,7 @@ import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.clone.airbnb.exceptions.users.UserFetchException;
 import com.clone.airbnb.security.interfaces.AuthService;
 import com.clone.airbnb.security.interfaces.JWTService;
-import com.clone.airbnb.services.UsersServiceImpl;
 import com.clone.airbnb.services.interfaces.UserServiceInterface;
-import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.PersistenceException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.LoggerFactory;
@@ -55,10 +53,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public Map<String, String> login(LoginDTO loginDetails) throws UnauthorisedLoginException, LoginException {
         try {
+
             Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
                     loginDetails.getEmail(),
                     loginDetails.getPassword()
             ));
+
             UserEntity user = (UserEntity) authentication.getPrincipal();
             HashMap<String, String> tokenDetails = new HashMap<String, String>();
             tokenDetails.put("access_token", jwtService.getAccessToken(user));
@@ -82,16 +82,28 @@ public class AuthServiceImpl implements AuthService {
             if (isRefreshTokenExpired(token)) {
                 throw new TokenExpiredException("Refresh token has expired");
             }
+
             Long userId = jwtService.getUserIDFromJwtToken(token);
             UserEntity userEntity = usersService.findUserById(userId).orElse(null);
+
+            if(userEntity == null) {
+                throw new TokenParsingException("No user found for given token");
+            }
+
+            if (!Objects.equals(jwtService.getVersions(token).get("userVersion"), userEntity.getUserVersion()) || !Objects.equals(jwtService.getVersions(token).get("updateVersion"), userEntity.getUpdateVersion())) {
+                throw new TokenExpiredException("Token expired because if user update. Login again to obtain fresh credentials");
+            }
+
             String accessToken = jwtService.getAccessToken(userEntity);
             Map<String, String> accessTokenPayload = new HashMap<>();
             accessTokenPayload.put("accessToken", accessToken);
             return accessTokenPayload;
         } catch (TokenExpiredException | TokenParsingException | UserFetchException e) {
-            throw new TokenRefreshClientException(String.format(
+            String error = String.format(
                     "Error generating access token from refresh token. The following error occurred: %s",
-                    e.getMessage()), e);
+                    e.getMessage());
+            logger.error(error, e);
+            throw new TokenRefreshClientException(error, e);
         } catch (Exception e) {
             String error = String.format(
                     "Error generating access token from refresh token. The following error occurred: %s",

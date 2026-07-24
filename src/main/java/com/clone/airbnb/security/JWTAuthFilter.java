@@ -1,10 +1,18 @@
 package com.clone.airbnb.security;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
+import com.clone.airbnb.controllers.helper.ErrorResponse;
 import com.clone.airbnb.exceptions.auth.TokenParsingException;
+import com.clone.airbnb.exceptions.auth.UserDeletedException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -29,6 +37,7 @@ public class JWTAuthFilter extends OncePerRequestFilter {
 
     private final JWTService jwtServiceImpl;
     private final UserRepository userRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
@@ -47,8 +56,15 @@ public class JWTAuthFilter extends OncePerRequestFilter {
             if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserEntity user = userRepository.findById(userId).orElse(null);
                 if (user != null) {
+                    if (!user.isEnabled()) {
+                        throw new UserDeletedException("Current user is already deleted.");
+                    }
                     if (isJwtExpired(jwt)) {
                         throw new TokenExpiredException("The incoming JWT Tokwn has expired");
+                    }
+                    Map<String, Integer> versionsMap = jwtServiceImpl.getVersions(jwt);
+                    if (!Objects.equals(versionsMap.get("userVersion"), user.getUserVersion()) || !Objects.equals(versionsMap.get("updateVersion"), user.getUpdateVersion())) {
+                        throw new TokenExpiredException("Credentials have changed since last login. Please login again and make use of new credentials");
                     }
                     Set<GrantedAuthority> authorities = jwtServiceImpl.getAuthoritiesFromJwtToken(jwt);
                     if (authorities != null && !authorities.isEmpty()) {
@@ -73,7 +89,16 @@ public class JWTAuthFilter extends OncePerRequestFilter {
         } catch (Exception e) {
             String error = String.format("Failed to process the authorization header, the following exception occurred: %s", e.getMessage());
             logger.error(error);
-            throw new IOException(error, e);
+            ErrorResponse errorResponse = new ErrorResponse();
+            errorResponse.setTimestamp(Instant.now().toString());
+            errorResponse.setStatus(HttpStatus.UNAUTHORIZED.toString());
+            errorResponse.setPath(request.getRequestURI());
+            errorResponse.setError(error);
+
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType(MediaType.APPLICATION_JSON.toString());
+            response.getWriter().write(objectMapper.writeValueAsString(errorResponse));
+            response.getWriter().flush();
         }
     }
 

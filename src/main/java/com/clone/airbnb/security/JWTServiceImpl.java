@@ -1,9 +1,7 @@
 package com.clone.airbnb.security;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Date;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import javax.crypto.SecretKey;
@@ -46,6 +44,8 @@ public class JWTServiceImpl implements JWTService {
                     .subject(userEntity.getId().toString())
                     .claim("email", userEntity.getUsername())
                     .claim("roles", userEntity.getRoles())
+                    .claim("updateVersion", userEntity.getUpdateVersion())
+                    .claim("userVersion", userEntity.getUserVersion())
                     .issuedAt(new Date())
                     .expiration(new Date(System.currentTimeMillis() + 1000 * 60 * 10)) // access token expires in 10 mins
                     .signWith(getSigningKey())
@@ -64,6 +64,8 @@ public class JWTServiceImpl implements JWTService {
         try {
             return Jwts.builder()
                     .subject(userEntity.getId().toString())
+                    .claim("updateVersion", userEntity.getUpdateVersion())
+                    .claim("userVersion", userEntity.getUserVersion())
                     .issuedAt(new Date())
                     .expiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 24)) // the refresh token expires in 24 hours
                     .signWith(getSigningKey())
@@ -87,7 +89,7 @@ public class JWTServiceImpl implements JWTService {
 
             return Long.valueOf(claims.getSubject());
         } catch (Exception e) {
-            String error = String.format("Finding user id from token failed. The following exception occurred %s",
+            String error = String.format("Finding user id from token failed. The following exception occurred: %s",
                     e.getMessage());
             logger.error(error);
             throw new TokenParsingException(error);
@@ -132,6 +134,25 @@ public class JWTServiceImpl implements JWTService {
         } catch (Exception e) {
             logger.error(String.format("Error fetching exception for token. The following error: %s", e.getMessage()), e);
             throw new TokenParsingException(e.getMessage());
+        }
+    }
+
+    @Override
+    public Map<String, Integer> getVersions(String token) throws TokenParsingException {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(getSigningKey())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            Map<String, Integer> versionsMap = new HashMap<String, Integer>();
+            versionsMap.put("userVersion", Integer.parseInt(claims.get("userVersion").toString()));
+            versionsMap.put("updateVersion", Integer.parseInt(claims.get("updateVersion").toString()));
+            return versionsMap;
+        } catch (Exception ex) {
+            logger.error(String.format("Error fetching exception for token. The following error: %s", ex.getMessage()), ex);
+            throw new TokenParsingException(ex.getMessage());
         }
     }
 }
