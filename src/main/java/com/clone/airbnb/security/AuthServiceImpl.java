@@ -12,6 +12,7 @@ import com.clone.airbnb.security.interfaces.JWTService;
 import com.clone.airbnb.services.interfaces.UserServiceInterface;
 import jakarta.persistence.PersistenceException;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
 import org.springframework.security.authentication.*;
@@ -33,6 +34,8 @@ public class AuthServiceImpl implements AuthService {
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     private final String USER_CREATION_EXCEPTION = "Failed to create a new user %s.";
+    private final String LOGIN_FAILED_EXCEPTION_INVALID_USER = "Login for user %s failed. Check your credentials and retry";
+    private final String LOGIN_FAILED_EXCEPTION_INTERNAL_ERROR = "Login for user %s failed. An internal server error occurred";
 
     @Override
     public UserDTO signUp(UserDTO user, Boolean isAdmin) throws Exception {
@@ -52,27 +55,28 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public Map<String, String> login(LoginDTO loginDetails) throws UnauthorisedLoginException, LoginException {
         try {
-
             Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
                     loginDetails.getEmail(),
                     loginDetails.getPassword()
             ));
-
-            UserEntity user = (UserEntity) authentication.getPrincipal();
-            HashMap<String, String> tokenDetails = new HashMap<String, String>();
-            tokenDetails.put("access_token", jwtService.getAccessToken(user));
-            tokenDetails.put("refresh_token", jwtService.getRefreshToken(user));
-            return tokenDetails;
+            return getAuthTokens(authentication);
         }
         catch (DisabledException | LockedException | BadCredentialsException | UsernameNotFoundException e) {
-            throw new UnauthorisedLoginException(String.format("Login failed. %s", e.getMessage()), e);
+            logger.error("Logging in failed for user {} because {}", loginDetails.getEmail(), e.getMessage(), e);
+            throw new UnauthorisedLoginException(String.format(LOGIN_FAILED_EXCEPTION_INVALID_USER, loginDetails.getEmail()), e);
         }
         catch (Exception e) {
-            String error = String.format("Could not login user %s, the following error occurred: %s.",
-                    loginDetails.getEmail(), e.getMessage());
-            logger.error(error, e);
-            throw new LoginException(error, e);
+            logger.error("Logging in failed for user {} because {}", loginDetails.getEmail(), e.getMessage(), e);
+            throw new LoginException(String.format(LOGIN_FAILED_EXCEPTION_INTERNAL_ERROR, loginDetails.getEmail()), e);
         }
+    }
+
+    private @NonNull HashMap<String, String> getAuthTokens(Authentication authentication) {
+        UserEntity user = (UserEntity) authentication.getPrincipal();
+        HashMap<String, String> tokenDetails = new HashMap<String, String>();
+        tokenDetails.put("access_token", jwtService.getAccessToken(user));
+        tokenDetails.put("refresh_token", jwtService.getRefreshToken(user));
+        return tokenDetails;
     }
 
     @Override

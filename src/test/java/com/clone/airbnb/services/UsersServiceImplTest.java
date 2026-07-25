@@ -69,16 +69,22 @@ public class UsersServiceImplTest {
     @Test
     public void storesTheUserWhenDuplicateUserIsCreatedForDisabledUser() throws UserExistsException, PersistenceException, UserCreationException {
         UserEntity duplicateUser = getUserEntity("john.doe@example.com", "TestPassword@123");
-        UserEntity newUser = getUserEntity("john.doe@example.com", "NewPassword@123");
+        duplicateUser.setId(1L);
         duplicateUser.setEnabled(false);
+
+        UserEntity newUser = getUserEntity("john.doe@example.com", "NewPassword@123");
+
         when(userRepository.insert(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("uq_users_email constraint violated"));
         when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(duplicateUser));
         when(userRepository.save(any(UserEntity.class))).thenReturn(newUser);
+
         newUser.setUserVersion(2);
         UserEntity returnedUser = usersServiceImpl.addNewUser(newUser);
+
+        Assertions.assertEquals(duplicateUser.getId(), returnedUser.getId());
         Assertions.assertEquals(newUser.getUsername(), returnedUser.getUsername());
         Assertions.assertEquals(newUser.getPassword(), returnedUser.getPassword());
-        Assertions.assertEquals(2, returnedUser.getUserVersion());
+        Assertions.assertEquals(duplicateUser.getUserVersion() + 1, returnedUser.getUserVersion());
     }
 
     @Test

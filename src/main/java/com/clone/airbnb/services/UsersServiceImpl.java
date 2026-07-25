@@ -81,6 +81,7 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
 
     private @NonNull UserEntity enableAndSaveUser(UserEntity newUser, UserEntity storedUser) {
         logger.info("Stored user with email {} is disabled. Updating and enabling user", newUser.getUsername());
+        newUser.setId(storedUser.getId());
         newUser.setUserVersion(storedUser.getUserVersion() + 1);
         return userRepository.save(newUser);
     }

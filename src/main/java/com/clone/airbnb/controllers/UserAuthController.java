@@ -100,7 +100,7 @@ public class UserAuthController {
     }
 
     @PostMapping("/login")
-    @Operation(description = "Enables users to login into the application.")
+    @Operation(summary = "Enables users to login into the application.")
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
@@ -136,8 +136,9 @@ public class UserAuthController {
             )
     })
     public ResponseEntity<?> login(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Login credentials", required = true, content = @Content(schema = @Schema(implementation = LoginDTO.class)))
-                                       @RequestBody @Valid LoginDTO loginObject) throws Exception {
-        Map<String, String> tokens = authService.login(loginObject);
+                                       @RequestBody @Valid LoginDTO loginDetails) throws Exception {
+        logger.info("Received request to create a new user with email: {}", loginDetails.getEmail());
+        Map<String, String> tokens = authService.login(loginDetails);
         return ResponseEntity.status(200).body(tokens);
     }
 
@@ -159,6 +160,7 @@ public class UserAuthController {
                 content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PostMapping("/tokenRefresh")
+    @Operation(summary = "Allows users to refresh expired access tokens using refresh tokens.")
     public ResponseEntity<?> tokenRefresh(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Provide current refesh token")
                @RequestBody @Valid RefreshTokenDTO refreshTokenDTO) throws TokenRefreshException, TokenRefreshClientException {
         String refreshToken = refreshTokenDTO.getRefreshToken();
