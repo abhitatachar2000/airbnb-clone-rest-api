@@ -50,7 +50,6 @@ public class AuthServiceImplTest {
     @InjectMocks
     private AuthServiceImpl authService;
 
-    // ---------- signUp tests ----------
     @Test
     public void signUpCreatesNewUserSuccessfully() throws Exception {
         UserDTO request = getUserDTO("alice@example.com", "TestPassword@123");
@@ -95,7 +94,7 @@ public class AuthServiceImplTest {
     public void signUpWrapsAnyOtherException() throws Exception {
         UserDTO request = getUserDTO("c@example.com", "TestPassword@123");
         when(passwordManager.encodePassword(anyString())).thenReturn("enc");
-        when(usersService.addNewUser(any(UserEntity.class))).thenThrow(new RuntimeException("oops"));
+        when(usersService.addNewUser(any(UserEntity.class))).thenThrow(new RuntimeException("Test Exception"));
         Assertions.assertThrows(UserCreationException.class, () -> authService.signUp(request, false));
     }
 

@@ -93,9 +93,9 @@ public class UserAuthController {
     public ResponseEntity<?> signUp(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "User details.", required = true, content = @Content(schema = @Schema(implementation = UserDTO.class))) @Valid @RequestBody UserDTO user,
             @Parameter(description = "Is the user an admin?", content = @Content(schema = @Schema(implementation = String.class)), example = "true or false") @RequestParam Boolean isAdmin) throws Exception {
-        logger.info(String.format("Received request to create a new user with email: %s", user.getEmail()));
+        logger.info("Received request to create a new user with email: {}", user.getEmail());
         UserDTO createdUser = authService.signUp(user, isAdmin);
-        logger.info(String.format("Created new user with email %s", createdUser.getEmail()));
+        logger.info("Created new user with email {}", createdUser.getEmail());
         return ResponseEntity.status(HttpStatus.CREATED).body(createdUser);
     }
 

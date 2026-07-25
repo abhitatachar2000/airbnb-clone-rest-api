@@ -30,8 +30,9 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordManager passwordManager;
     private final AuthenticationManager authenticationManager;
     private final JWTService jwtService;
-
     private final Logger logger = LoggerFactory.getLogger(getClass());
+
+    private final String USER_CREATION_EXCEPTION = "Failed to create a new user %s.";
 
     @Override
     public UserDTO signUp(UserDTO user, Boolean isAdmin) throws Exception {
@@ -43,10 +44,8 @@ public class AuthServiceImpl implements AuthService {
             throw e;
         }
         catch (Exception e) {
-            String error = String.format("Could not signup user with email %s because the following error occurred: %s",
-                    user.getEmail(), e.getMessage());
-            logger.error(error, e);
-            throw new UserCreationException(error, e);
+            logger.error("Could not signup user with email {} because the following error occurred: {}", user.getEmail(), e.getMessage(), e);
+            throw new UserCreationException(String.format(USER_CREATION_EXCEPTION, user.getEmail()), e);
         }
     }
 

@@ -92,8 +92,22 @@ public class UsersServiceImplTest {
     @Test
     public void throwsPersistenceExceptionWhenUserCreationFails() throws UserExistsException, PersistenceException, UserCreationException {
         UserEntity invalidUser = getUserEntity("invalidUserEmail", "TestPassword@123");
-        when(userRepository.insert(any(UserEntity.class))).thenThrow(DataIntegrityViolationException.class);
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("Test DataIntegrityViolationException Exception"));
         Assertions.assertThrows(PersistenceException.class, () -> usersServiceImpl.addNewUser(invalidUser));
+    }
+
+    @Test
+    public void catchesAndReThrowsPersistenceException() throws UserExistsException, PersistenceException, UserCreationException {
+        UserEntity invalidUser = getUserEntity("invalidUserEmail", "TestPassword@123");
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(new PersistenceException("Test PersistenceException Exception"));
+        Assertions.assertThrows(PersistenceException.class, () -> usersServiceImpl.addNewUser(invalidUser));
+    }
+
+    @Test
+    public void thorwsExceptionWhenAnyOtherExceptionTakesPlace() throws UserExistsException, PersistenceException, UserCreationException {
+        UserEntity invalidUser = getUserEntity("invalidUserEmail", "TestPassword@123");
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(new RuntimeException("Test RuntimeException Exception"));
+        Assertions.assertThrows(Exception.class, () -> usersServiceImpl.addNewUser(invalidUser));
     }
 
     @Test

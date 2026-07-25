@@ -12,15 +12,12 @@ import com.clone.airbnb.exceptions.auth.UserExistsException;
 import com.clone.airbnb.exceptions.users.*;
 import com.clone.airbnb.security.PasswordManager;
 import com.clone.airbnb.security.interfaces.CredentialsMatchService;
-import com.zaxxer.hikari.util.Credentials;
 import jakarta.persistence.PersistenceException;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.*;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -40,37 +37,52 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     private final CredentialsMatchService credentialsMatchService;
     private final PasswordManager passwordManager;
 
+    private final String EMAIL_UNIQUE_KEY = "uq_users_email";
+    private final String USER_PERSISTENCE_EXCEPTION = "Could not persist new user with email address %s";
+
     @Override
     public UserEntity addNewUser(UserEntity newUser) throws UserExistsException, PersistenceException, UserCreationException {
         try {
             UserEntity savedUser = userRepository.insert(newUser);
-            logger.info(String.format("Successfully created new user with email %s", newUser.getUsername()));
+            logger.info("Successfully created new user with email {}", newUser.getUsername());
             return savedUser;
         } catch (DataIntegrityViolationException e) {
-            String msg = e.getMessage() != null ? e.getMessage() : "";
-            if (msg.contains("uq_users_email")) {
-                logger.info(String.format("User with email %s already exists", newUser.getUsername()));
-                UserEntity storedUser = userRepository.findByEmail(newUser.getUsername()).orElse(null);
-                if(storedUser != null && !storedUser.isEnabled()) {
-                    logger.info(String.format("Stored user with email %s is disabled. Updating and enabling user", newUser.getUsername()));
-                    newUser.setUserVersion(storedUser.getUserVersion() + 1);
-                    return userRepository.save(newUser);
-                }
-                logger.error(String.format("User with email %s already exists", newUser.getUsername()));
-                throw new UserExistsException(
-                        String.format("User with email %s already exists", newUser.getUsername())
-                );
-            }
-            logger.error(String.format("Could not persist user %s: %s", newUser.getUsername(), e.getMessage()), e);
-            throw new PersistenceException(e.getMessage(), e);
+            return handleDataIntegrityViolationException(newUser, e);
         } catch (PersistenceException e) {
-            logger.error(String.format("Could not persist the new user with email %s because %s", newUser.getUsername(), e.getMessage()));
-            throw new PersistenceException(String.format("Could not persist the new user with email %s because %s", newUser.getUsername(), e.getMessage()), e);
+            logger.error("Could not persist the new user with email {} because {}", newUser.getUsername(), e.getMessage(), e);
+            throw new PersistenceException(String.format(USER_PERSISTENCE_EXCEPTION, newUser.getUsername()), e);
         }
         catch (Exception e) {
-            logger.error(String.format("Creating a new user with email %s failed.", newUser.getUsername()), e);
-            throw new UserCreationException(String.format("Creating a new user with email %s failed.", newUser.getUsername()), e);
+            logger.error("Could not persist the new user with email {} because {}.", newUser.getUsername(), e.getMessage(), e);
+            throw new UserCreationException(String.format(USER_PERSISTENCE_EXCEPTION, newUser.getUsername()), e);
         }
+    }
+
+    private @NonNull UserEntity handleDataIntegrityViolationException(UserEntity newUser, DataIntegrityViolationException e) throws UserExistsException, PersistenceException {
+        String msg = e.getMessage() != null ? e.getMessage() : "";
+        if (msg.contains(EMAIL_UNIQUE_KEY)) {
+            return handleDuplicateUserScenario(newUser, e);
+        }
+        logger.error("Could not persist user {}: {}", newUser.getUsername(), e.getMessage(), e);
+        throw new PersistenceException(String.format(USER_PERSISTENCE_EXCEPTION, newUser.getUsername()), e);
+    }
+
+    private @NonNull UserEntity handleDuplicateUserScenario(UserEntity newUser, DataIntegrityViolationException e) throws UserExistsException {
+        logger.info("User with email {} already exists", newUser.getUsername());
+        UserEntity storedUser = userRepository.findByEmail(newUser.getUsername()).orElse(null);
+        if (storedUser != null && !storedUser.isEnabled()) {
+            return enableAndSaveUser(newUser, storedUser);
+        }
+        logger.error("User with email {} already exists and is active.", newUser.getUsername(), e);
+        throw new UserExistsException(
+                String.format(USER_PERSISTENCE_EXCEPTION, newUser.getUsername(), e)
+        );
+    }
+
+    private @NonNull UserEntity enableAndSaveUser(UserEntity newUser, UserEntity storedUser) {
+        logger.info("Stored user with email {} is disabled. Updating and enabling user", newUser.getUsername());
+        newUser.setUserVersion(storedUser.getUserVersion() + 1);
+        return userRepository.save(newUser);
     }
 
     @Override

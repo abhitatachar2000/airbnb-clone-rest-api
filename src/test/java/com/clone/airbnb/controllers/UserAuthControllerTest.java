@@ -7,7 +7,10 @@ import java.util.Map;
 import com.clone.airbnb.dto.RefreshTokenDTO;
 import com.clone.airbnb.exceptions.auth.TokenRefreshClientException;
 import com.clone.airbnb.exceptions.auth.TokenRefreshException;
+import com.clone.airbnb.exceptions.auth.UserExistsException;
+import com.clone.airbnb.exceptions.users.UserCreationException;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.Test;
 
 import static org.mockito.ArgumentMatchers.*;
@@ -127,6 +130,56 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestUser)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    public void signUpReturnsConflictWhenDuplicateUserIsBeingCreated() throws Exception {
+        UserDTO requestUser = new UserDTO();
+        requestUser.setEmail("test@example.com");
+        requestUser.setPassword("TestPassword@1234");
+        requestUser.setFirstName("Test");
+        requestUser.setLastName("User");
+
+        when(authService.signUp(requestUser, false)).thenThrow(UserExistsException.class);
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .param("isAdmin", "false")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestUser)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    public void signUpReturnsBadRequestWhenUserPersistenceFails() throws Exception {
+        UserDTO requestUser = new UserDTO();
+        requestUser.setEmail("test@example.com");
+        requestUser.setPassword("TestPassword@1234");
+        requestUser.setFirstName("Test");
+        requestUser.setLastName("User");
+
+        when(authService.signUp(requestUser, false)).thenThrow(PersistenceException.class);
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .param("isAdmin", "false")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestUser)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void signUpReturnsInternalServerErrorWhenCreatingNewUserFails() throws Exception {
+        UserDTO requestUser = new UserDTO();
+        requestUser.setEmail("test@example.com");
+        requestUser.setPassword("TestPassword@1234");
+        requestUser.setFirstName("Test");
+        requestUser.setLastName("User");
+
+        when(authService.signUp(requestUser, false)).thenThrow(UserCreationException.class);
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .param("isAdmin", "false")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestUser)))
+                .andExpect(status().isInternalServerError());
     }
 
     @Test
