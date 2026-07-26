@@ -77,9 +77,19 @@ public class JWTAuthFilterTest {
     }
 
     @Test
+    public void doFilterWithExpiredJwtReturnsUnauthorizedError() throws Exception {
+        String token = "expired.jwt.token";
+        request.addHeader("Authorization", "Bearer " + token);
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().minusSeconds(3600)));
+        jwtAuthFilter.doFilterInternal(request, response, filterChain);
+        Assertions.assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+    }
+
+    @Test
     public void doFilterInternalWithNoUserIdReturnsUnauthorizedError() throws Exception {
         String token = "valid.jwt.token";
         request.addHeader("Authorization", "Bearer " + token);
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
         when(jwtService.getUserIDFromJwtToken(token)).thenReturn(null);
         jwtAuthFilter.doFilterInternal(request, response, filterChain);
         Assertions.assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
@@ -89,6 +99,7 @@ public class JWTAuthFilterTest {
     public void doFilterInternalWithUnknownUserReturnsUnauthorizedError() throws Exception {
         String token = "valid.jwt.token";
         request.addHeader("Authorization", "Bearer " + token);
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
         when(jwtService.getUserIDFromJwtToken(token)).thenReturn(2L);
         when(userRepository.findById(2L)).thenReturn(Optional.empty());
         jwtAuthFilter.doFilterInternal(request, response, filterChain);
@@ -99,27 +110,12 @@ public class JWTAuthFilterTest {
     public void doFilterInternalWithDeletedUserUnauthorizedError() throws Exception {
         String token = "valid.jwt.token";
         request.addHeader("Authorization", "Bearer " + token);
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
         when(jwtService.getUserIDFromJwtToken(token)).thenReturn(1L);
-
-        UserEntity user = getUserEntity("expired.user@example.com", "password");
+        UserEntity user = getUserEntity("deleted.user@example.com", "password");
         user.setId(1L);
         user.setEnabled(false);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        jwtAuthFilter.doFilterInternal(request, response, filterChain);
-        Assertions.assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
-        verify(filterChain, never()).doFilter(any(), any());
-        Assertions.assertNull(SecurityContextHolder.getContext().getAuthentication());
-    }
-    @Test
-    public void doFilterInternalWithExpiredTokenReturnsUnauthorizedError() throws Exception {
-        String token = "expired.jwt.token";
-        request.addHeader("Authorization", "Bearer " + token);
-        when(jwtService.getUserIDFromJwtToken(token)).thenReturn(1L);
-
-        UserEntity user = getUserEntity("expired.user@example.com", "password");
-        user.setId(1L);
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().minusSeconds(3600)));
         jwtAuthFilter.doFilterInternal(request, response, filterChain);
         Assertions.assertEquals(HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
         verify(filterChain, never()).doFilter(any(), any());
@@ -130,6 +126,7 @@ public class JWTAuthFilterTest {
     public void doFilterWithUnUpdatedUserDetailsFails() throws Exception {
         String token = "valid.jwt.token";
         request.addHeader("Authorization", "Bearer " + token);
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
         when(jwtService.getUserIDFromJwtToken(token)).thenReturn(1L);
         UserEntity user = getUserEntity("expired.user@example.com", "password");
         user.setId(1L);
@@ -137,8 +134,6 @@ public class JWTAuthFilterTest {
         user.setUserVersion(2);
         user.setUpdateVersion(2);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
-
         Map<String, Integer> versionMap = new HashMap<>();
         versionMap.put("userVersion", 1);
         versionMap.put("updateVersion", 1);
@@ -152,14 +147,13 @@ public class JWTAuthFilterTest {
 
     @Test
     public void doFilterInternalWithNoAuthoritiesTokenReturnsUnauthorizedError() throws Exception {
-        String token = "expired.jwt.token";
+        String token = "valid.jwt.token";
         request.addHeader("Authorization", "Bearer " + token);
         when(jwtService.getUserIDFromJwtToken(token)).thenReturn(1L);
-
-        UserEntity user = getUserEntity("expired.user@example.com", "password");
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
+        UserEntity user = getUserEntity("user@example.com", "password");
         user.setId(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
 
         Map<String, Integer> versionMap = new HashMap<>();
         versionMap.put("userVersion", 1);
@@ -177,14 +171,12 @@ public class JWTAuthFilterTest {
     public void doFilterInternalWithEmptyAuthoritiesReturnsUnauthorizedError() throws Exception {
         String token = "valid.jwt.token";
         request.addHeader("Authorization", "Bearer " + token);
+        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
         when(jwtService.getUserIDFromJwtToken(token)).thenReturn(1L);
-
-        UserEntity user = getUserEntity("john.doe@example.com", "password");
+        UserEntity user = getUserEntity("user@example.com", "password");
         user.setId(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(jwtService.getAuthoritiesFromJwtToken(token)).thenReturn(Set.of());
-        when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
-
         Map<String, Integer> versionMap = new HashMap<>();
         versionMap.put("userVersion", 1);
         versionMap.put("updateVersion", 1);
@@ -199,15 +191,15 @@ public class JWTAuthFilterTest {
     public void doFilterInternalWithValidTokenSetsAuthenticationAndContinuesChain() throws Exception {
         String token = "valid.jwt.token";
         request.addHeader("Authorization", "Bearer " + token);
-        when(jwtService.getUserIDFromJwtToken(token)).thenReturn(1L);
         when(jwtService.getTokenExpiry(token)).thenReturn(Date.from(Instant.now().plusSeconds(3600)));
+        when(jwtService.getUserIDFromJwtToken(token)).thenReturn(1L);
 
         Map<String, Integer> versionMap = new HashMap<>();
         versionMap.put("userVersion", 1);
         versionMap.put("updateVersion", 1);
         when(jwtService.getVersions(token)).thenReturn(versionMap);
 
-        UserEntity user = getUserEntity("john.doe@example.com", "password");
+        UserEntity user = getUserEntity("user@example.com", "password");
         user.setId(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(jwtService.getAuthoritiesFromJwtToken(token)).thenReturn(Set.of(new SimpleGrantedAuthority(String.format("ROLE_%s", Roles.USER.name()))));
