@@ -163,6 +163,7 @@ public class UserAuthController {
     @Operation(summary = "Allows users to refresh expired access tokens using refresh tokens.")
     public ResponseEntity<?> tokenRefresh(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Provide current refesh token")
                @RequestBody @Valid RefreshTokenDTO refreshTokenDTO) throws TokenRefreshException, TokenRefreshClientException {
+        logger.info("Received request to refresh access token");
         String refreshToken = refreshTokenDTO.getRefreshToken();
         Map<String, String> newAccessTokenPayload = authService.refreshToken(refreshToken);
         return ResponseEntity.status(HttpStatus.OK).body(newAccessTokenPayload);

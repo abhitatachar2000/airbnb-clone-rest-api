@@ -36,6 +36,8 @@ public class JWTServiceImpl implements JWTService {
     }
 
     private final ObjectMapper om = new ObjectMapper();
+    private final String TOKEN_GENERATION_FAIlURE = "Generating %s failed. Internal server error occurred.";
+    private final String TOKEN_PARSING_EXCEPTION = "Parsing %s failed. Could not find %s";
 
     @Override
     public String getAccessToken(UserEntity userEntity) throws RuntimeException {
@@ -51,11 +53,8 @@ public class JWTServiceImpl implements JWTService {
                     .signWith(getSigningKey())
                     .compact();
         } catch (Exception e) {
-            String error = String.format("Generating access token failed. The following exception occurred %s",
-                    e.getMessage(), e);
-            logger.error(error);
-            throw new RuntimeException("Generating access token failed", e);
-
+            logger.error("Generating access token failed. The following exception occurred {}", e.getMessage(), e);
+            throw new RuntimeException(String.format(TOKEN_GENERATION_FAIlURE, "access token"), e);
         }
     }
 
@@ -71,10 +70,8 @@ public class JWTServiceImpl implements JWTService {
                     .signWith(getSigningKey())
                     .compact();
         } catch (Exception e) {
-            String error = String.format("Generating refresh token failed. The following exception occurred %s",
-                    e.getMessage(), e);
-            logger.error(error);
-            throw new RuntimeException("Generating access token failed", e);
+            logger.error("Generating refresh token failed. The following exception occurred {}", e.getMessage());
+            throw new RuntimeException(String.format(TOKEN_GENERATION_FAIlURE, "refresh token"), e);
         }
     }
 
@@ -89,10 +86,8 @@ public class JWTServiceImpl implements JWTService {
 
             return Long.valueOf(claims.getSubject());
         } catch (Exception e) {
-            String error = String.format("Finding user id from token failed. The following exception occurred: %s",
-                    e.getMessage());
-            logger.error(error);
-            throw new TokenParsingException(error);
+            logger.error("Finding user id from token failed. The following exception occurred: {}", e.getMessage());
+            throw new TokenParsingException(String.format(TOKEN_PARSING_EXCEPTION, "access token", "id"), e);
         }
     }
 
@@ -114,10 +109,8 @@ public class JWTServiceImpl implements JWTService {
                     .map(role -> new SimpleGrantedAuthority(String.format("ROLE_%s", role.name())))
                     .collect(Collectors.toSet());
         } catch (Exception e) {
-            String error = String.format("Finding user roles from token failed. The following exception occurred %s",
-                    e.getMessage());
-            logger.error(error);
-            throw new TokenParsingException(error);
+            logger.error("Finding user roles from token failed. The following exception occurred: {}", e.getMessage());
+            throw new TokenParsingException(String.format(TOKEN_PARSING_EXCEPTION, "access token", "roles"), e);
         }
     }
 
@@ -132,8 +125,8 @@ public class JWTServiceImpl implements JWTService {
 
             return claims.getExpiration();
         } catch (Exception e) {
-            logger.error(String.format("Error fetching exception for token. The following error: %s", e.getMessage()), e);
-            throw new TokenParsingException(e.getMessage());
+            logger.error("Error fetching exception for token. The following error: {}", e.getMessage(), e);
+            throw new TokenParsingException(String.format(TOKEN_PARSING_EXCEPTION, "token", "expiration"), e);
         }
     }
 
@@ -151,8 +144,8 @@ public class JWTServiceImpl implements JWTService {
             versionsMap.put("updateVersion", Integer.parseInt(claims.get("updateVersion").toString()));
             return versionsMap;
         } catch (Exception ex) {
-            logger.error(String.format("Error fetching exception for token. The following error: %s", ex.getMessage()), ex);
-            throw new TokenParsingException(ex.getMessage());
+            logger.error("Error fetching exception for token. The following error: {}", ex.getMessage(), ex);
+            throw new TokenParsingException(String.format(TOKEN_PARSING_EXCEPTION, "token", "versions"));
         }
     }
 }

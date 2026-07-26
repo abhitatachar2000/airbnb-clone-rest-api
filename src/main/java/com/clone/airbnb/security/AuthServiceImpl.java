@@ -36,6 +36,11 @@ public class AuthServiceImpl implements AuthService {
     private final String USER_CREATION_EXCEPTION = "Failed to create a new user %s.";
     private final String LOGIN_FAILED_EXCEPTION_INVALID_USER = "Login for user %s failed. Check your credentials and retry";
     private final String LOGIN_FAILED_EXCEPTION_INTERNAL_ERROR = "Login for user %s failed. An internal server error occurred";
+    private final String REFRESH_TOKEN_EXPIRED_EXCEPTION = "Refresh token has expired. Login again to obtain a new pair of access token and refresh token.";
+    private final String INVALID_REFRESH_TOKEN_EXCEPTION = "Could not refresh access token using given refresh token. Invalid token provided";
+    private final String REFRESH_TOKEN_EXPIRED_UPDATE = "User details have been updated since last login. Please login again to obtain new credentials.";
+    private final String TOKEN_REFRESH_CLIENT_EXCEPTION = "Token refresh failed. %s";
+    private final String TOKEN_REFRESH_SERVER_EXCEPTION = "Token refresh failed. Internal server error occurred.";
 
     @Override
     public UserDTO signUp(UserDTO user, Boolean isAdmin) throws Exception {
@@ -82,39 +87,34 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public Map<String, String> refreshToken(String token) throws TokenRefreshException, TokenRefreshClientException {
         try {
-            if (isRefreshTokenExpired(token)) {
-                throw new TokenExpiredException("Refresh token has expired");
-            }
-
-            Long userId = jwtService.getUserIDFromJwtToken(token);
-            UserEntity userEntity = usersService.findUserById(userId).orElse(null);
-
-            if(userEntity == null) {
-                throw new TokenParsingException("No user found for given token");
-            }
-
-            if (!Objects.equals(jwtService.getVersions(token).get("userVersion"), userEntity.getUserVersion()) || !Objects.equals(jwtService.getVersions(token).get("updateVersion"), userEntity.getUpdateVersion())) {
-                throw new TokenExpiredException("Token expired because if user update. Login again to obtain fresh credentials");
-            }
-
+            UserEntity userEntity = getUserEntityFromRefreshToken(token);
             String accessToken = jwtService.getAccessToken(userEntity);
             Map<String, String> accessTokenPayload = new HashMap<>();
             accessTokenPayload.put("accessToken", accessToken);
             return accessTokenPayload;
         } catch (TokenExpiredException | TokenParsingException | UserFetchException e) {
-            String error = String.format(
-                    "Error generating access token from refresh token. The following error occurred: %s",
-                    e.getMessage());
-            logger.error(error, e);
-            throw new TokenRefreshClientException(error, e);
+            logger.error("Error generating access token from refresh token. The following error occurred: {}", e.getMessage(), e);
+            throw new TokenRefreshClientException(String.format(TOKEN_REFRESH_CLIENT_EXCEPTION, e.getMessage()), e);
         } catch (Exception e) {
-            String error = String.format(
-                    "Error generating access token from refresh token. The following error occurred: %s",
-                    e.getMessage()
-            );
-            logger.error(error, e);
-            throw new TokenRefreshException(error, e);
+            logger.error("Error generating access token from refresh token. The following error occurred: {}", e.getMessage(), e);
+            throw new TokenRefreshException(TOKEN_REFRESH_SERVER_EXCEPTION, e);
         }
+    }
+
+    private @NonNull UserEntity getUserEntityFromRefreshToken(String token) throws TokenParsingException, TokenExpiredException, UserFetchException {
+        if (isRefreshTokenExpired(token)) {
+            throw new TokenExpiredException(REFRESH_TOKEN_EXPIRED_EXCEPTION);
+        }
+        Long userId = jwtService.getUserIDFromJwtToken(token);
+        UserEntity userEntity = usersService.findUserById(userId).orElse(null);
+        if(userEntity == null || !userEntity.isEnabled() ) {
+            throw new TokenParsingException(INVALID_REFRESH_TOKEN_EXCEPTION);
+        }
+        if (!Objects.equals(jwtService.getVersions(token).get("userVersion"), userEntity.getUserVersion()) ||
+                !Objects.equals(jwtService.getVersions(token).get("updateVersion"), userEntity.getUpdateVersion())) {
+            throw new TokenExpiredException(REFRESH_TOKEN_EXPIRED_UPDATE);
+        }
+        return userEntity;
     }
 
     private Boolean isRefreshTokenExpired(String token) throws TokenParsingException {

@@ -197,6 +197,18 @@ public class AuthServiceImplTest {
     }
 
     @Test
+    public void refreshTokenThrowsParsingExceptionWhenDeletedUserIsObtainedFromToken() throws TokenParsingException, TokenRefreshException, TokenRefreshClientException {
+        String oldToken = "deletedUserToken";
+        UserEntity userEntity = getUserEntity("testUser@example.com.com", "testPassword@12345");
+        userEntity.setEnabled(false);
+        when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() + 10000));
+        when(jwtService.getUserIDFromJwtToken(oldToken)).thenReturn(1L);
+        when(usersService.findUserById(any(Long.class))).thenReturn(Optional.of(userEntity));
+
+        Assertions.assertThrows(TokenRefreshClientException.class, () -> { authService.refreshToken(oldToken); });
+    }
+
+    @Test
     public void refreshTokenThrowsTokenExpiredExceptionWhenVersionsDoNotMatch() throws TokenParsingException, TokenRefreshException, TokenRefreshClientException {
         String oldToken = "invalidToken";
         when(jwtService.getTokenExpiry(oldToken)).thenReturn(new Date(System.currentTimeMillis() + 10000));

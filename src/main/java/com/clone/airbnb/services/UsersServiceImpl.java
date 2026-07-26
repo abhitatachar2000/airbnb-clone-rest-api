@@ -39,6 +39,9 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
 
     private final String EMAIL_UNIQUE_KEY = "uq_users_email";
     private final String USER_PERSISTENCE_EXCEPTION = "Could not persist new user with email address %s";
+    private final String ALL_USER_FETCH_EXCEPTION = "Failed to fetch all the users";
+    private final String FETCH_USER_BY_ID_EXCEPTION = "Failed to fetch user with id %s.";
+    private final String FETCH_USER_BY_EMAIL_EXCEPTION = "Failed to fetch user with email %s";
 
     @Override
     public UserEntity addNewUser(UserEntity newUser) throws UserExistsException, PersistenceException, UserCreationException {
@@ -103,9 +106,8 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
             });
             return minimalUsers;
         } catch (Exception e) {
-            String errorMessage = String.format("Could not fetch all users. Following exception occurred: %s", e.getMessage());
-            logger.error(errorMessage);
-            throw new UserFetchException(e.getMessage(), e);
+            logger.error("Could not fetch all users. Following exception occurred: {}", e.getMessage());
+            throw new UserFetchException(ALL_USER_FETCH_EXCEPTION, e);
         }
     }
 
@@ -114,12 +116,8 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
         try {
             return userRepository.findById(id);
         } catch (Exception e) {
-            logger.error(String.format("Could not find user with id %s. The following error occurred: %s",
-                    id,
-                    e.getMessage()), e);
-            throw new UserFetchException(String.format("Could not find user with id %s. The following error occurred: %s",
-                    id,
-                    e.getMessage()));
+            logger.error("Could not find user with id {}. The following error occurred: {}", id, e.getMessage(), e);
+            throw new UserFetchException(String.format(FETCH_USER_BY_ID_EXCEPTION, id ), e);
         }
     }
 
@@ -128,12 +126,8 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
         try {
             return userRepository.findByEmail(email);
         } catch (Exception e) {
-            logger.error(String.format("Could not find user with email %s. The following error occurred: %s",
-                    email,
-                    e.getMessage()), e);
-            throw new UserFetchException(String.format("Could not find user with email %s. The following error occurred: %s",
-                    email,
-                    e.getMessage()));
+            logger.error("Could not find user with email {}. The following error occurred: {}", email, e.getMessage(), e);
+            throw new UserFetchException(String.format(FETCH_USER_BY_EMAIL_EXCEPTION, email), e);
         }
     }
 
