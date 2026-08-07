@@ -550,7 +550,7 @@ public class UserControllerTest {
     }
 
     @Test
-    public void deleteUserReturnsInternalServerErrorWhenSecurityContextMissing() throws Exception {
+    public void deleteUserReturnsUnauthorizedWhenSecurityContextMissing() throws Exception {
         SecurityContextHolder.clearContext();
 
         mockMvc.perform(delete("/api/v1/users/me"))
@@ -597,8 +597,6 @@ public class UserControllerTest {
         mockMvc.perform(delete("/api/v1/users/me"))
                 .andExpect(status().isInternalServerError());
     }
-
-
 
     @Test
     public void deleteUserReturnsOkWhenServiceSucceeds() throws Exception {

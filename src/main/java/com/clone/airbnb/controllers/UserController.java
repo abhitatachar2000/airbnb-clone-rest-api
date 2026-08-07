@@ -110,6 +110,7 @@ public class UserController {
     public ResponseEntity<?> deleteUser() {
         try {
             UserEntity user = (UserEntity) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            logger.info("Received request to delete user {}", user.getUsername());
             MinimalUserDTO minimalUserDTO = userService.deleteUser(user);
             return ResponseEntity.status(HttpStatus.OK).body(minimalUserDTO);
         } catch (NullPointerException ex) {

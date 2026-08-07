@@ -219,14 +219,7 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     public MinimalUserDTO deleteUser(UserEntity user) throws UserNotFoundException, UserDeletionException {
         try {
             UserEntity verifiedUser = userRepository.findById(user.getId()).orElse(null); // one more layer of verification.
-            if (verifiedUser == null) {
-                logger.error(String.format("Could not delete user %s. User does not exist.", user.getUsername()));
-                throw new UserNotFoundException(String.format("Could not delete user %s. User does not exist.", user.getUsername()));
-            }
-            if (!verifiedUser.isEnabled()) {
-                logger.error(String.format("Could not delete user %s. User already deleted.", user.getUsername()));
-                throw new UserNotFoundException(String.format("Could not delete user %s. User already deleted.", user.getUsername()));
-            }
+            validateBeforeDelete(user, verifiedUser);
             verifiedUser.setEnabled(false);
             UserEntity deletedUser = userRepository.save(verifiedUser);
             MinimalUserDTO minimalUserDTO = new MinimalUserDTO(
@@ -241,8 +234,19 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
             logger.error(ex.getMessage(), ex);
             throw ex;
         } catch (Exception ex) {
-            logger.error(String.format("Could not delete user. %s", ex.getMessage()), ex);
+            logger.error("Could not delete user. {}", ex.getMessage(), ex);
             throw new UserDeletionException(String.format("Could not delete user. %s", ex.getMessage()));
+        }
+    }
+
+    private void validateBeforeDelete(UserEntity user, UserEntity verifiedUser) {
+        if (verifiedUser == null) {
+            logger.error(String.format("Could not delete user %s. User does not exist.", user.getUsername()));
+            throw new UserNotFoundException(String.format("Could not delete user %s. User does not exist.", user.getUsername()));
+        }
+        if (!verifiedUser.isEnabled()) {
+            logger.error(String.format("Could not delete user %s. User already deleted.", user.getUsername()));
+            throw new UserNotFoundException(String.format("Could not delete user %s. User already deleted.", user.getUsername()));
         }
     }
 

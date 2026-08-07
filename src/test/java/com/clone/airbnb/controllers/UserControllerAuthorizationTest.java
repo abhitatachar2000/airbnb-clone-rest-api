@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,8 +25,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
@@ -373,5 +374,93 @@ class UserControllerAuthorizationTest extends AbstractPostgresContainerTest {
                         .content(objectMapper.writeValueAsString(updatePassword))
                         .with(authentication(auth)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    public void deleteReturnsUnauthorizedForUserWithNoAuthorities() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of()
+        );
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                user, null, List.of());
+
+        mockMvc.perform(delete("/api/v1/users/me").with(authentication(auth)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    public void deleteReturnsUnauthorizedForUserWithIncorrectAuthorities() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of(Roles.USER)
+        );
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                user, null, List.of(new SimpleGrantedAuthority("ROLE_DUMMY")));
+
+        mockMvc.perform(delete("/api/v1/users/me").with(authentication(auth)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    public void deleteReturnsOkForAdmin() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of(Roles.ADMIN)
+        );
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                user, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+
+        MinimalUserDTO response = new MinimalUserDTO(user.getFirstName(), user.getLastName(), user.getDateOfBirth(), user.getGender(), user.getUsername());
+        when(userService.deleteUser(any(UserEntity.class))).thenReturn(response);
+        mockMvc.perform(delete("/api/v1/users/me").with(authentication(auth)))
+                .andExpect(status().isOk())
+                .andExpect(content().json(objectMapper.writeValueAsString(response)));
+    }
+
+    @Test
+    public void deleteReturnsOkForUser() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of(Roles.USER)
+        );
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                user, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+
+        MinimalUserDTO response = new MinimalUserDTO(user.getFirstName(), user.getLastName(), user.getDateOfBirth(), user.getGender(), user.getUsername());
+
+        when(userService.deleteUser(any(UserEntity.class))).thenReturn(response);
+
+        mockMvc.perform(delete("/api/v1/users/me").with(authentication(auth)))
+                .andExpect(status().isOk())
+                .andExpect(content().json(objectMapper.writeValueAsString(response)));
     }
 }
