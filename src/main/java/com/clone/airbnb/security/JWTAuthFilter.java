@@ -53,6 +53,13 @@ public class JWTAuthFilter extends OncePerRequestFilter {
         final Long userId;
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            /*
+                Adding notes for my understanding.
+                When the request does not have a bearer token, I cannot directly say unauthenticated and return an error status. This is for three reasons:
+                    1. Tomorrow a new authentication mechanism comes into picture (request should be authenticated either using this filter, or the next filter). In such cases, if I already block the request here and return an error status, the next filter would not have a chance to process the request.
+                    2. There is an Authentication object that needs to go into the security filter. When the JwtAuthFilter cannot find the required header, it passes on the request to the next filter in the filter chain, which is the AnonymousAuthenticationFilter. The AnonymousAuthenticationFilter injects the anonymousUser to the security context with the role ANONYMOUS_ROLE.
+                    3. (Actually continuation of 2). Some of the requests are under .permitAll() list in the security filter (requests can be accessed irrespective of the authentication). The JWTAuthFilter is executed for all requests. So even the ones that are in the permitAll() list go through this filter. If I block the request here, the whole point of .permitAll() is wasted. Requests with anonymousUser but in the permitAll() list should pass. However, the requests with anonymousUser and not in the .permitAll() list, would fail down the line.
+             */
             filterChain.doFilter(request, response);
             return ;
         }

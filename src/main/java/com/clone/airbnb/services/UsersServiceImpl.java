@@ -42,6 +42,7 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     private final String ALL_USER_FETCH_EXCEPTION = "Failed to fetch all the users";
     private final String FETCH_USER_BY_ID_EXCEPTION = "Failed to fetch user with id %s.";
     private final String FETCH_USER_BY_EMAIL_EXCEPTION = "Failed to fetch user with email %s";
+    private final String USER_NOT_FOUND_EXCEPTION = "User not found";
 
     @Override
     public UserEntity addNewUser(UserEntity newUser) throws UserExistsException, PersistenceException, UserCreationException {
@@ -228,6 +229,20 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
             logger.error(String.format("Could not delete user. %s", ex.getMessage()), ex);
             throw new UserDeletionException(String.format("Could not delete user. %s", ex.getMessage()));
         }
+    }
+
+    @Override
+    public MinimalUserDTO getUserDetails(Long id) throws UserNotFoundException {
+        UserEntity verifiedUser = findUserById(id).orElse(null);
+        if (verifiedUser == null) {
+                logger.error("User with id {} not found in the database", id);
+                throw new UserNotFoundException(USER_NOT_FOUND_EXCEPTION);
+        }
+        return new MinimalUserDTO(verifiedUser.getFirstName(),
+                verifiedUser.getLastName(),
+                verifiedUser.getDateOfBirth(),
+                verifiedUser.getGender(),
+                verifiedUser.getUsername());
     }
 
     @Override

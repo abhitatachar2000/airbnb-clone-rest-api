@@ -7,10 +7,7 @@ import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Gender;
 import com.clone.airbnb.enums.Roles;
 import com.clone.airbnb.exceptions.auth.UnauthorisedLoginException;
-import com.clone.airbnb.exceptions.users.CredentialsUnchangedException;
-import com.clone.airbnb.exceptions.users.UserDeletionException;
-import com.clone.airbnb.exceptions.users.UserNotFoundException;
-import com.clone.airbnb.exceptions.users.UserUpdateException;
+import com.clone.airbnb.exceptions.users.*;
 import com.clone.airbnb.services.interfaces.UserServiceInterface;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -59,7 +57,82 @@ public class UserControllerTest {
     }
 
     @Test
-    public void getMyDetailsReturnsOkWhenAuthenticated() throws Exception {
+    public void getMyDetailsReturnsInternalServerErrorWhenAuthenticationIsMissingInSecurityContext() throws Exception {
+        SecurityContextHolder.clearContext();
+
+        mockMvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Missing security context."));
+    }
+
+    @Test
+    public void getMyDetailsThrowsNotFoundWhenUserInContextIsNotFound() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of(Roles.USER)
+        );
+        user.setId(1L);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities())
+        );
+        when(userService.getUserDetails(any(Long.class))).thenThrow(UserNotFoundException.class);
+
+        mockMvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    public void getMyDetailsThrowsInternalServerErrorWhenUserFetchFails() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of(Roles.USER)
+        );
+        user.setId(1L);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities())
+        );
+        when(userService.getUserDetails(any(Long.class))).thenThrow(UserFetchException.class);
+
+        mockMvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isInternalServerError());
+    }
+
+    @Test
+    public void getMyDetailsThrowsInternalServerErrorWhenAnyExceptionOccursFails() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of(Roles.USER)
+        );
+        user.setId(1L);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities())
+        );
+        when(userService.getUserDetails(any(Long.class))).thenThrow(RuntimeException.class);
+
+        mockMvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isInternalServerError());
+    }
+
+    @Test
+    public void getMyDetailsReturnsOkWhenAuthenticatedAndUserIsFound() throws Exception {
         UserEntity user = new UserEntity(
                 "FirstName",
                 "LastName",
@@ -80,15 +153,6 @@ public class UserControllerTest {
         mockMvc.perform(get("/api/v1/users/me"))
                 .andExpect(status().isOk())
                 .andExpect(content().json(objectMapper.writeValueAsString(expected)));
-    }
-
-    @Test
-    public void getMyDetailsReturnsInternalServerErrorWhenSecurityContextMissing() throws Exception {
-        SecurityContextHolder.clearContext();
-
-        mockMvc.perform(get("/api/v1/users/me"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Missing security context."));
     }
 
     @Test

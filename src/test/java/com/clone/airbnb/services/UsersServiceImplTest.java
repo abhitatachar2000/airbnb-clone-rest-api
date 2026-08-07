@@ -389,6 +389,33 @@ public class UsersServiceImplTest {
         verify(userRepository).save(any(UserEntity.class));
     }
 
+    @Test
+    public void throwsUserNotFoundExceptionIfUserWithIdIsNotFound() {
+        Long id = 1L;
+        when(usersServiceImpl.findUserById(id)).thenReturn(Optional.empty());
+        Assertions.assertThrows(UserNotFoundException.class, () -> usersServiceImpl.getUserDetails(id));
+    }
+
+    @Test
+    public void throwsUserFetchExceptionIfThrowsUpstream() {
+        Long id = 1L;
+        when(usersServiceImpl.findUserById(id)).thenThrow(UserFetchException.class);
+        Assertions.assertThrows(UserFetchException.class, () -> usersServiceImpl.getUserDetails(id));
+    }
+
+    @Test
+    public void returnsMinimalUserIfUserIsFoundWithGivenId() {
+        Long id = 1L;
+        UserEntity userEntity = getUserEntity("testUser@example.com", "testPassword@1234");
+        when(usersServiceImpl.findUserById(id)).thenReturn(Optional.of(userEntity));
+        MinimalUserDTO minimalUser = usersServiceImpl.getUserDetails(id);
+
+        Assertions.assertNotNull(minimalUser);
+        Assertions.assertEquals(userEntity.getUsername(), minimalUser.getEmail());
+        Assertions.assertEquals(userEntity.getGender(), minimalUser.getGender());
+        Assertions.assertEquals(userEntity.getDateOfBirth(), minimalUser.getDateOfBirth());
+    }
+
 
     private static @NonNull UserEntity getUserEntity(String mail, String password) {
         return new UserEntity(

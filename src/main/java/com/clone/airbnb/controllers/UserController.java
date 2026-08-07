@@ -43,8 +43,9 @@ public class UserController {
     public ResponseEntity<?> getMyDetails() {
         try {
             UserEntity user = (UserEntity) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-            MinimalUserDTO minimalUser = new MinimalUserDTO(user.getFirstName(), user.getLastName(), user.getDateOfBirth(), user.getGender(), user.getUsername());
-            return ResponseEntity.status(HttpStatus.OK).body(minimalUser);
+            logger.info("Received request for fetching user info for user with id {}", user.getId());
+            MinimalUserDTO verifiedUser = userService.getUserDetails(user.getId());
+            return ResponseEntity.status(HttpStatus.OK).body(verifiedUser);
         } catch (NullPointerException e) {
             throw new UnauthorisedResourceAccess("Missing security context.");
         }

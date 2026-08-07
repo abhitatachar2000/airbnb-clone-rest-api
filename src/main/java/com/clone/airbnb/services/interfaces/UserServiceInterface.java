@@ -28,4 +28,6 @@ public interface UserServiceInterface {
 
 	MinimalUserDTO deleteUser(UserEntity user) throws UserDeletionException;
 
+	MinimalUserDTO getUserDetails(Long id) throws UserNotFoundException;
+
 }
