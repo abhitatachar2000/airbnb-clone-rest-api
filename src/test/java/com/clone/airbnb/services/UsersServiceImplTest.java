@@ -6,28 +6,36 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 
+import com.clone.airbnb.dto.MinimalUserDTO;
+import com.clone.airbnb.dto.UpdateUsernameDTO;
+import com.clone.airbnb.dto.UpdatePasswordDTO;
+import com.clone.airbnb.security.PasswordManager;
+import com.clone.airbnb.exceptions.auth.UnauthorisedLoginException;
+import com.clone.airbnb.exceptions.auth.UserExistsException;
+import com.clone.airbnb.exceptions.users.*;
+import com.clone.airbnb.security.interfaces.CredentialsMatchService;
+import jakarta.persistence.PersistenceException;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Gender;
 import com.clone.airbnb.enums.Roles;
-import com.clone.airbnb.exceptions.users.UserCreationException;
-import com.clone.airbnb.exceptions.users.UserDeletionException;
-import com.clone.airbnb.exceptions.users.UserFetchException;
-import com.clone.airbnb.exceptions.users.UserUpdateException;
 import com.clone.airbnb.repositories.UserRepository;
 
 
@@ -39,8 +47,14 @@ public class UsersServiceImplTest {
     @InjectMocks
     private UsersServiceImpl usersServiceImpl;
 
+    @Mock
+    private CredentialsMatchService credentialsMatchService;
+
+    @Mock
+    private PasswordManager passwordManager;
+
     @Test
-    public void newUserIsCreatedSuccessfully(){
+    public void newUserIsCreatedSuccessfully() throws UserExistsException, PersistenceException, UserCreationException {
         UserEntity newUser = getUserEntity("john.doe@example.com", "TestPassword@123");
         newUser.setId(1L);
         when(userRepository.insert(any(UserEntity.class))).thenReturn(newUser);
@@ -53,23 +67,57 @@ public class UsersServiceImplTest {
     }
 
     @Test
-    public void throwsEntityExistsExceptionWhenInsertingDuplicateUser() {
+    public void storesTheUserWhenDuplicateUserIsCreatedForDisabledUser() throws UserExistsException, PersistenceException, UserCreationException {
         UserEntity duplicateUser = getUserEntity("john.doe@example.com", "TestPassword@123");
-        when(userRepository.insert(any(UserEntity.class))).thenThrow(new jakarta.persistence.EntityExistsException());
+        duplicateUser.setId(1L);
+        duplicateUser.setEnabled(false);
 
-        Assertions.assertThrows(jakarta.persistence.EntityExistsException.class, () -> usersServiceImpl.addNewUser(duplicateUser));
+        UserEntity newUser = getUserEntity("john.doe@example.com", "NewPassword@123");
+
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("uq_users_email constraint violated"));
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(duplicateUser));
+        when(userRepository.save(any(UserEntity.class))).thenReturn(newUser);
+
+        newUser.setUserVersion(2);
+        UserEntity returnedUser = usersServiceImpl.addNewUser(newUser);
+
+        Assertions.assertEquals(duplicateUser.getId(), returnedUser.getId());
+        Assertions.assertEquals(newUser.getUsername(), returnedUser.getUsername());
+        Assertions.assertEquals(newUser.getPassword(), returnedUser.getPassword());
+        Assertions.assertEquals(duplicateUser.getUserVersion() + 1, returnedUser.getUserVersion());
     }
 
     @Test
-    public void throwsUserCreationExceptionWhenUserCreationFails() {
+    public void throwsUserExistsExceptionWhenInsertingDuplicateUser() throws UserExistsException, PersistenceException, UserCreationException {
+        UserEntity duplicateUser = getUserEntity("john.doe@example.com", "TestPassword@123");
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("uq_users_email constraint violated"));
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(duplicateUser));
+        Assertions.assertThrows(UserExistsException.class, () -> usersServiceImpl.addNewUser(duplicateUser));
+    }
+
+    @Test
+    public void throwsPersistenceExceptionWhenUserCreationFails() throws UserExistsException, PersistenceException, UserCreationException {
         UserEntity invalidUser = getUserEntity("invalidUserEmail", "TestPassword@123");
-        when(userRepository.insert(any(UserEntity.class))).thenThrow(DataIntegrityViolationException.class);
-
-        Assertions.assertThrows(UserCreationException.class, () -> usersServiceImpl.addNewUser(invalidUser));
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("Test DataIntegrityViolationException Exception"));
+        Assertions.assertThrows(PersistenceException.class, () -> usersServiceImpl.addNewUser(invalidUser));
     }
 
     @Test
-    public void returnsUserWhenUserWithIdExists() {
+    public void catchesAndReThrowsPersistenceException() throws UserExistsException, PersistenceException, UserCreationException {
+        UserEntity invalidUser = getUserEntity("invalidUserEmail", "TestPassword@123");
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(new PersistenceException("Test PersistenceException Exception"));
+        Assertions.assertThrows(PersistenceException.class, () -> usersServiceImpl.addNewUser(invalidUser));
+    }
+
+    @Test
+    public void thorwsExceptionWhenAnyOtherExceptionTakesPlace() throws UserExistsException, PersistenceException, UserCreationException {
+        UserEntity invalidUser = getUserEntity("invalidUserEmail", "TestPassword@123");
+        when(userRepository.insert(any(UserEntity.class))).thenThrow(new RuntimeException("Test RuntimeException Exception"));
+        Assertions.assertThrows(Exception.class, () -> usersServiceImpl.addNewUser(invalidUser));
+    }
+
+    @Test
+    public void returnsUserWhenUserWithIdExists() throws UserFetchException {
         Long testUserId = 1L;
 
         UserEntity testUser = getUserEntity("testUser@example.com", "TestPassword@123");
@@ -82,7 +130,7 @@ public class UsersServiceImplTest {
     }
 
     @Test
-    public void returnsNoUserIfNoUserWithIdExist() {
+    public void returnsNoUserIfNoUserWithIdExist() throws UserFetchException {
         Long testUserId = 1L;
         when(userRepository.findById(any(Long.class))).thenReturn(Optional.empty());
         UserEntity foundUser = usersServiceImpl.findUserById(testUserId).orElse(null);
@@ -90,21 +138,21 @@ public class UsersServiceImplTest {
     }
 
     @Test
-    public void throwsExceptionIfFindingUserByIdFails() {
+    public void throwsExceptionIfFindingUserByIdFails() throws UserFetchException {
         Long testUserId = 1L;
         when(userRepository.findById(any(Long.class))).thenThrow(RuntimeException.class);
         Assertions.assertThrows(UserFetchException.class, () -> usersServiceImpl.findUserById(testUserId));
     }
 
     @Test
-    public void returnsAnEmptyObjectIfNoUserIsFound() {
+    public void returnsAnEmptyObjectIfNoUserWithEmailIsFound() throws UserFetchException {
         when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.empty());
         UserEntity foundUser = usersServiceImpl.findUserByEmail("testUser@example.com").orElse(null);
         Assertions.assertNull(foundUser);
     }
 
     @Test
-    public void returnsFoundUser() {
+    public void returnsFoundUserIfUserWithEmailFound() throws UserFetchException {
         UserEntity foundUser = getUserEntity("johnDoe@example.com", "TestPassword@123");
         foundUser.setId(1L);
         when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(foundUser));
@@ -115,139 +163,259 @@ public class UsersServiceImplTest {
     }
 
     @Test
-    public void updateUserEmailSuccessfully() {
-        UserEntity existingUser = getUserEntity("old.email@example.com", "TestPassword@123");
+    public void throwsExceptionIfFindingUserByEmailFails() throws UserFetchException {
+        Long testUserId = 1L;
+        when(userRepository.findByEmail(any(String.class))).thenThrow(RuntimeException.class);
+        Assertions.assertThrows(UserFetchException.class, () -> usersServiceImpl.findUserByEmail("test@example.com"));
+    }
+
+    @Test
+    public void throwsUnauthorisedLoginExceptionWhenNoUserWithGivenEmailExists() throws UnauthorisedLoginException, CredentialsUnchangedException, UserUpdateException {
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.empty());
+        UpdateUsernameDTO updateUsernameDTO = new UpdateUsernameDTO();
+        updateUsernameDTO.setCurrentEmailAddress("test@example.com");
+        updateUsernameDTO.setNewEmailAddress("newTest@example.com");
+        updateUsernameDTO.setPassword("SomePassword@1234");
+        Assertions.assertThrows(UnauthorisedLoginException.class,
+                () -> usersServiceImpl.updateUserEmail(updateUsernameDTO));
+    }
+
+    @Test
+    public void throwsUnauthorisedLoginExceptionWhenUserIsDisabled() throws UnauthorisedLoginException, CredentialsUnchangedException, UserUpdateException {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
         existingUser.setId(1L);
-        UserEntity updatedUser = getUserEntity("new.email@example.com", "TestPassword@123");
-        updatedUser.setId(1L);
-        
-        when(userRepository.findByEmail("old.email@example.com")).thenReturn(Optional.of(existingUser));
-        when(userRepository.save(any(UserEntity.class))).thenReturn(updatedUser);
-        
-        UserEntity result = usersServiceImpl.updateUserEmail("old.email@example.com", "new.email@example.com");
-        Assertions.assertNotNull(result);
-        Assertions.assertEquals("new.email@example.com", result.getUsername());
+        existingUser.setEnabled(false);
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        UpdateUsernameDTO updateUsernameDTO = new UpdateUsernameDTO();
+        updateUsernameDTO.setCurrentEmailAddress("test@example.com");
+        updateUsernameDTO.setNewEmailAddress("newTest@example.com");
+        updateUsernameDTO.setPassword("SomePassword@1234");
+        Assertions.assertThrows(UnauthorisedLoginException.class,
+                () -> usersServiceImpl.updateUserEmail(updateUsernameDTO));
     }
 
     @Test
-    public void throwsUserUpdateExceptionWhenUserDoesNotExistForEmailUpdate() {
-        when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
-        Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersServiceImpl.updateUserEmail("nonexistent@example.com", "new.email@example.com"));
-    }
-
-    @Test
-    public void throwsUserUpdateExceptionWhenEmailUpdateFails() {
-        UserEntity existingUser = getUserEntity("old.email@example.com", "TestPassword@123");
+    public void throwsUnauthorisedLoginExceptionWhenAuthenticationWithExistingCredentialsFail() throws UnauthorisedLoginException, CredentialsUnchangedException, UserUpdateException {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
         existingUser.setId(1L);
-        
-        when(userRepository.findByEmail("old.email@example.com")).thenReturn(Optional.of(existingUser));
-        when(userRepository.save(any(UserEntity.class))).thenThrow(DataIntegrityViolationException.class);
-        
-        Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersServiceImpl.updateUserEmail("old.email@example.com", "new.email@example.com"));
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        when(credentialsMatchService.matchCredentials(any(String.class), any(String.class))).thenReturn(false);
+        UpdateUsernameDTO updateUsernameDTO = new UpdateUsernameDTO();
+        updateUsernameDTO.setCurrentEmailAddress("test@example.com");
+        updateUsernameDTO.setNewEmailAddress("newTest@example.com");
+        updateUsernameDTO.setPassword("SomePassword@1234");
+        Assertions.assertThrows(UnauthorisedLoginException.class,
+            () -> usersServiceImpl.updateUserEmail(updateUsernameDTO));
     }
 
     @Test
-    public void updateUserPasswordSuccessfully() {
-        UserEntity existingUser = getUserEntity("john.doe@example.com", "OldPassword@123");
+    public void throwsCredentialsUnchangedExceptionWhenUsernameIsUnchanged() throws UnauthorisedLoginException, CredentialsUnchangedException, UserUpdateException {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
         existingUser.setId(1L);
-        UserEntity updatedUser = getUserEntity("john.doe@example.com", "NewPassword@456");
-        updatedUser.setId(1L);
-        
-        when(userRepository.findByEmail("john.doe@example.com")).thenReturn(Optional.of(existingUser));
-        when(userRepository.save(any(UserEntity.class))).thenReturn(updatedUser);
-        
-        UserEntity result = usersServiceImpl.updateUserPassword("john.doe@example.com", "NewPassword@456");
-        Assertions.assertNotNull(result);
-        Assertions.assertEquals("NewPassword@456", result.getPassword());
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        when(credentialsMatchService.matchCredentials(any(String.class), any(String.class))).thenReturn(true);
+        UpdateUsernameDTO updateUsernameDTO = new UpdateUsernameDTO();
+        updateUsernameDTO.setCurrentEmailAddress("test@example.com");
+        updateUsernameDTO.setNewEmailAddress("test@example.com");
+        updateUsernameDTO.setPassword("SomePassword@1234");
+        Assertions.assertThrows(CredentialsUnchangedException.class,
+                () -> usersServiceImpl.updateUserEmail(updateUsernameDTO));
     }
 
     @Test
-    public void throwsUserUpdateExceptionWhenUserDoesNotExistForPasswordUpdate() {
-        when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
-        Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersServiceImpl.updateUserPassword("nonexistent@example.com", "NewPassword@123"));
-    }
-
-    @Test
-    public void throwsUserUpdateExceptionWhenNewPasswordMatchesExistingPassword() {
-        UserEntity existingUser = getUserEntity("john.doe@example.com", "SamePassword@123");
+    public void throwsUserUpdateExceptionWhenSavingTheUpdatedUserFails() throws UnauthorisedLoginException, CredentialsUnchangedException, UserUpdateException {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
         existingUser.setId(1L);
-        
-        when(userRepository.findByEmail("john.doe@example.com")).thenReturn(Optional.of(existingUser));
-        
-        Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersServiceImpl.updateUserPassword("john.doe@example.com", "SamePassword@123"));
-    }
-
-    @Test
-    public void throwsUserUpdateExceptionWhenPasswordUpdateFails() {
-        UserEntity existingUser = getUserEntity("john.doe@example.com", "OldPassword@123");
-        existingUser.setId(1L);
-        
-        when(userRepository.findByEmail("john.doe@example.com")).thenReturn(Optional.of(existingUser));
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        when(credentialsMatchService.matchCredentials(any(String.class), any(String.class))).thenReturn(true);
+        UpdateUsernameDTO updateUsernameDTO = new UpdateUsernameDTO();
+        updateUsernameDTO.setCurrentEmailAddress("test@example.com");
+        updateUsernameDTO.setNewEmailAddress("newTest@example.com");
+        updateUsernameDTO.setPassword("SomePassword@1234");
         when(userRepository.save(any(UserEntity.class))).thenThrow(RuntimeException.class);
-        
-        Assertions.assertThrows(UserUpdateException.class, 
-            () -> usersServiceImpl.updateUserPassword("john.doe@example.com", "NewPassword@456"));
+        Assertions.assertThrows(UserUpdateException.class,
+                () -> usersServiceImpl.updateUserEmail(updateUsernameDTO));
     }
 
     @Test
-    public void deleteUserSuccessfully() {
-        UserEntity userToDelete = getUserEntity("john.doe@example.com", "TestPassword@123");
-        userToDelete.setId(1L);
-        
-        when(userRepository.findByEmail("john.doe@example.com")).thenReturn(Optional.of(userToDelete));
-        
-        Assertions.assertDoesNotThrow(() -> usersServiceImpl.deleteUser("john.doe@example.com"));
+    public void updatesUsernameOfTheUserSuccessfully() throws UnauthorisedLoginException, CredentialsUnchangedException, UserUpdateException {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
+        existingUser.setId(1L);
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        when(credentialsMatchService.matchCredentials(any(String.class), any(String.class))).thenReturn(true);
+        UpdateUsernameDTO updateUsernameDTO = new UpdateUsernameDTO();
+        updateUsernameDTO.setCurrentEmailAddress("test@example.com");
+        updateUsernameDTO.setNewEmailAddress("newTest@example.com");
+        updateUsernameDTO.setPassword("SomePassword@1234");
+
+        UserEntity updatedUser = getUserEntity("newTest@example.com", "SomePassword@123");
+        updatedUser.setId(1L);
+        when(userRepository.save(any(UserEntity.class))).thenReturn(updatedUser);
+
+        MinimalUserDTO returnedUser = usersServiceImpl.updateUserEmail(updateUsernameDTO);
+        Assertions.assertEquals(updateUsernameDTO.getNewEmailAddress(), returnedUser.getEmail());
     }
 
     @Test
-    public void throwsUserDeletionExceptionWhenUserDoesNotExistForDeletion() {
-        when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
-        Assertions.assertThrows(UserDeletionException.class, 
-            () -> usersServiceImpl.deleteUser("nonexistent@example.com"));
+    public void throwsUnauthorisedLoginExceptionWhenNoUserWithGivenEmailExistsForPassword() {
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.empty());
+        UpdatePasswordDTO updatePasswordDTO = new UpdatePasswordDTO();
+        updatePasswordDTO.setEmailAddress("test@example.com");
+        updatePasswordDTO.setCurrentPassword("oldPassword@123");
+        updatePasswordDTO.setNewPassword("newPassword@123");
+        Assertions.assertThrows(UnauthorisedLoginException.class,
+                () -> usersServiceImpl.updateUserPassword(updatePasswordDTO));
     }
 
     @Test
-    public void throwsUserDeletionExceptionWhenUserDeletionFails() {
-        UserEntity userToDelete = getUserEntity("john.doe@example.com", "TestPassword@123");
-        userToDelete.setId(1L);
-        
-        when(userRepository.findByEmail("john.doe@example.com")).thenReturn(Optional.of(userToDelete));
-        doThrow(new RuntimeException()).when(userRepository).deleteById(1L);
-        
-        Assertions.assertThrows(UserDeletionException.class, 
-            () -> usersServiceImpl.deleteUser("john.doe@example.com"));
+    public void throwsUnauthorisedLoginExceptionWhenUserIsDisabledForPassword() {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
+        existingUser.setId(1L);
+        existingUser.setEnabled(false);
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        UpdatePasswordDTO updatePasswordDTO = new UpdatePasswordDTO();
+        updatePasswordDTO.setEmailAddress("test@example.com");
+        updatePasswordDTO.setCurrentPassword("oldPassword@123");
+        updatePasswordDTO.setNewPassword("newPassword@123");
+        Assertions.assertThrows(UnauthorisedLoginException.class,
+                () -> usersServiceImpl.updateUserPassword(updatePasswordDTO));
     }
 
     @Test
-    public void loadsUserByUserName() {
-        String testUsername = "testUser@example.com";
-        UserEntity testUser = getUserEntity(testUsername, "TestPassword@123");
-        when(userRepository.findByEmail(testUsername)).thenReturn(Optional.of(testUser));
-
-        UserDetails foundUser = usersServiceImpl.loadUserByUsername(testUsername);
-
-        Assertions.assertEquals(testUsername, foundUser.getUsername());
+    public void throwsUnauthorisedLoginExceptionWhenAuthenticationWithExistingCredentialsFailForPassword() {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
+        existingUser.setId(1L);
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        when(credentialsMatchService.matchCredentials(any(String.class), any(String.class))).thenReturn(false);
+        UpdatePasswordDTO updatePasswordDTO = new UpdatePasswordDTO();
+        updatePasswordDTO.setEmailAddress("test@example.com");
+        updatePasswordDTO.setCurrentPassword("wrongPass@123");
+        updatePasswordDTO.setNewPassword("newPass@123");
+        Assertions.assertThrows(UnauthorisedLoginException.class,
+                () -> usersServiceImpl.updateUserPassword(updatePasswordDTO));
     }
 
     @Test
-    public void throwsExceptionIfFindingUserFails() {
-        String testUsername = "testUser@example.com";
-        when(userRepository.findByEmail(testUsername)).thenThrow(RuntimeException.class);
-
-        Assertions.assertThrows(UsernameNotFoundException.class, () -> usersServiceImpl.loadUserByUsername(testUsername));
+    public void throwsCredentialsUnchangedExceptionWhenPasswordIsUnchanged() {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
+        existingUser.setId(1L);
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        when(credentialsMatchService.matchCredentials(any(String.class), any(String.class))).thenReturn(true);
+        UpdatePasswordDTO updatePasswordDTO = new UpdatePasswordDTO();
+        updatePasswordDTO.setEmailAddress("test@example.com");
+        updatePasswordDTO.setCurrentPassword("samePass@123");
+        updatePasswordDTO.setNewPassword("samePass@123");
+        Assertions.assertThrows(CredentialsUnchangedException.class,
+                () -> usersServiceImpl.updateUserPassword(updatePasswordDTO));
     }
 
     @Test
-    public void throwsExceptionIfNoUserIsFound() {
-        String testUsername = "testUser@example.com";
-        when(userRepository.findByEmail(testUsername)).thenReturn(Optional.empty());
-
-        Assertions.assertThrows(UsernameNotFoundException.class, () -> usersServiceImpl.loadUserByUsername(testUsername));
+    public void throwsUserUpdateExceptionWhenSavingTheUpdatedUserFailsForPassword() {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
+        existingUser.setId(1L);
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        when(credentialsMatchService.matchCredentials(any(String.class), any(String.class))).thenReturn(true);
+        UpdatePasswordDTO updatePasswordDTO = new UpdatePasswordDTO();
+        updatePasswordDTO.setEmailAddress("test@example.com");
+        updatePasswordDTO.setCurrentPassword("oldPass@123");
+        updatePasswordDTO.setNewPassword("newPass@123");
+        when(userRepository.save(any(UserEntity.class))).thenThrow(RuntimeException.class);
+        Assertions.assertThrows(UserUpdateException.class,
+                () -> usersServiceImpl.updateUserPassword(updatePasswordDTO));
     }
+
+    @Test
+    public void updatesPasswordOfTheUserSuccessfully() {
+        UserEntity existingUser = getUserEntity("test@example.com", "SomePassword@123");
+        existingUser.setId(1L);
+        when(userRepository.findByEmail(any(String.class))).thenReturn(Optional.of(existingUser));
+        when(credentialsMatchService.matchCredentials(any(String.class), any(String.class))).thenReturn(true);
+        UpdatePasswordDTO updatePasswordDTO = new UpdatePasswordDTO();
+        updatePasswordDTO.setEmailAddress("test@example.com");
+        updatePasswordDTO.setCurrentPassword("oldPass@123");
+        updatePasswordDTO.setNewPassword("newPass@123");
+
+        UserEntity updatedUser = getUserEntity("test@example.com", "encodedNewPass");
+        updatedUser.setId(1L);
+        when(passwordManager.encodePassword(any(String.class))).thenReturn("encodedNewPass");
+        when(userRepository.save(any(UserEntity.class))).thenReturn(updatedUser);
+
+        MinimalUserDTO returnedUser = usersServiceImpl.updateUserPassword(updatePasswordDTO);
+        Assertions.assertEquals(updatePasswordDTO.getEmailAddress(), returnedUser.getEmail());
+    }
+
+    @Test
+    public void throwsUserNotFoundExceptionWhenUserDoesNotExist() {
+        UserEntity user = getUserEntity("test@example.com", "TestPassword@12345");
+        user.setId(1L);
+        when(userRepository.findById(any(Long.class))).thenReturn(Optional.empty());
+        Assertions.assertThrows(UserNotFoundException.class, () -> usersServiceImpl.deleteUser(user));
+    }
+
+    @Test
+    public void throwsUserNotFoundWhenTryingToDeleteAlreadyDeletedUser() {
+        UserEntity user = getUserEntity("test@example.com", "TestPassword@12345");
+        user.setId(1L);
+        user.setEnabled(false);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        Assertions.assertThrows(UserNotFoundException.class, () -> usersServiceImpl.deleteUser(user));
+    }
+
+    @Test
+    public void throwsUserDeletionExceptionWhenSaveFails() {
+        UserEntity existingUser = getUserEntity("test@example.com", "TestPassword@12345");
+        existingUser.setId(1L);
+        existingUser.setEnabled(true);
+        when(userRepository.findById(any(Long.class))).thenReturn(Optional.of(existingUser));
+        when(userRepository.save(any(UserEntity.class))).thenThrow(RuntimeException.class);
+
+        Assertions.assertThrows(UserDeletionException.class, () -> usersServiceImpl.deleteUser(existingUser));
+    }
+
+    @Test
+    public void deletesUserSuccessfully() throws UserNotFoundException, UserDeletionException {
+        UserEntity existingUser = getUserEntity("test@example.com", "TestPassword@12345");
+        existingUser.setId(1L);
+        existingUser.setEnabled(true);
+        when(userRepository.findById(any(Long.class))).thenReturn(Optional.of(existingUser));
+
+        UserEntity savedUser = getUserEntity("test@example.com", "TestPassword@12345");
+        savedUser.setId(1L);
+        savedUser.setEnabled(false);
+        when(userRepository.save(any(UserEntity.class))).thenReturn(savedUser);
+
+        MinimalUserDTO returnedUser = usersServiceImpl.deleteUser(existingUser);
+        Assertions.assertEquals(existingUser.getUsername(), returnedUser.getEmail());
+        verify(userRepository).save(any(UserEntity.class));
+    }
+
+    @Test
+    public void throwsUserNotFoundExceptionIfUserWithIdIsNotFound() {
+        Long id = 1L;
+        when(usersServiceImpl.findUserById(id)).thenReturn(Optional.empty());
+        Assertions.assertThrows(UserNotFoundException.class, () -> usersServiceImpl.getUserDetails(id));
+    }
+
+    @Test
+    public void throwsUserFetchExceptionIfThrowsUpstream() {
+        Long id = 1L;
+        when(usersServiceImpl.findUserById(id)).thenThrow(UserFetchException.class);
+        Assertions.assertThrows(UserFetchException.class, () -> usersServiceImpl.getUserDetails(id));
+    }
+
+    @Test
+    public void returnsMinimalUserIfUserIsFoundWithGivenId() {
+        Long id = 1L;
+        UserEntity userEntity = getUserEntity("testUser@example.com", "testPassword@1234");
+        when(usersServiceImpl.findUserById(id)).thenReturn(Optional.of(userEntity));
+        MinimalUserDTO minimalUser = usersServiceImpl.getUserDetails(id);
+
+        Assertions.assertNotNull(minimalUser);
+        Assertions.assertEquals(userEntity.getUsername(), minimalUser.getEmail());
+        Assertions.assertEquals(userEntity.getGender(), minimalUser.getGender());
+        Assertions.assertEquals(userEntity.getDateOfBirth(), minimalUser.getDateOfBirth());
+    }
+
 
     private static @NonNull UserEntity getUserEntity(String mail, String password) {
         return new UserEntity(

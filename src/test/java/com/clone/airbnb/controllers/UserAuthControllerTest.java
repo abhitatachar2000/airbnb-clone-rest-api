@@ -1,22 +1,26 @@
 package com.clone.airbnb.controllers;
 
 
+import java.util.HashMap;
 import java.util.Map;
 
+import com.clone.airbnb.dto.RefreshTokenDTO;
+import com.clone.airbnb.exceptions.auth.TokenRefreshClientException;
+import com.clone.airbnb.exceptions.auth.TokenRefreshException;
+import com.clone.airbnb.exceptions.auth.UserExistsException;
+import com.clone.airbnb.exceptions.users.UserCreationException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.Test;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
-import com.clone.airbnb.repositories.UserRepository;
-import com.clone.airbnb.security.interfaces.JWTService;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -24,7 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.clone.airbnb.dto.LoginDTO;
 import com.clone.airbnb.dto.UserDTO;
+import com.clone.airbnb.exceptions.auth.UnauthorisedLoginException;
 import com.clone.airbnb.security.interfaces.AuthService;
+import com.clone.airbnb.security.interfaces.JWTService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @WebMvcTest(UserAuthController.class)
@@ -63,7 +69,7 @@ public class UserAuthControllerTest {
                         .param("isAdmin", "true")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestUser)))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(content().json(objectMapper.writeValueAsString(responseUser)));
     }
 
@@ -81,7 +87,7 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestUser)))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.error").value("Creating a new user failed due to an internal error. Following error occurred: unexpected failure"));
+                .andExpect(jsonPath("$.error").value("An internal error occurred"));
     }
 
     @Test
@@ -124,6 +130,56 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestUser)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    public void signUpReturnsConflictWhenDuplicateUserIsBeingCreated() throws Exception {
+        UserDTO requestUser = new UserDTO();
+        requestUser.setEmail("test@example.com");
+        requestUser.setPassword("TestPassword@1234");
+        requestUser.setFirstName("Test");
+        requestUser.setLastName("User");
+
+        when(authService.signUp(requestUser, false)).thenThrow(UserExistsException.class);
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .param("isAdmin", "false")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestUser)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    public void signUpReturnsBadRequestWhenUserPersistenceFails() throws Exception {
+        UserDTO requestUser = new UserDTO();
+        requestUser.setEmail("test@example.com");
+        requestUser.setPassword("TestPassword@1234");
+        requestUser.setFirstName("Test");
+        requestUser.setLastName("User");
+
+        when(authService.signUp(requestUser, false)).thenThrow(PersistenceException.class);
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .param("isAdmin", "false")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestUser)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void signUpReturnsInternalServerErrorWhenCreatingNewUserFails() throws Exception {
+        UserDTO requestUser = new UserDTO();
+        requestUser.setEmail("test@example.com");
+        requestUser.setPassword("TestPassword@1234");
+        requestUser.setFirstName("Test");
+        requestUser.setLastName("User");
+
+        when(authService.signUp(requestUser, false)).thenThrow(UserCreationException.class);
+
+        mockMvc.perform(post("/api/v1/auth/signup")
+                        .param("isAdmin", "false")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestUser)))
+                .andExpect(status().isInternalServerError());
     }
 
     @Test
@@ -180,38 +236,58 @@ public class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginDTO)))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.error").value("Failed to login user with username error@example.com. Following error occurred: login failed"));
+                .andExpect(jsonPath("$.error").value("An internal error occurred"));
     }
 
     @Test
-    public void loginReturnsUnauthorizedWhenBadCredentials() throws Exception {
-        LoginDTO loginDTO = new LoginDTO();
-        loginDTO.setEmail("bad@example.com");
-        loginDTO.setPassword("WrongPassword@12345");
-
-        when(authService.login(any(LoginDTO.class)))
-                .thenThrow(new BadCredentialsException("bad credentials"));
-
-        mockMvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(loginDTO)))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Unauthorized access. Please check the username or password"));
-    }
-
-    @Test
-    public void loginReturnsUnauthorizedWhenUsernameNotFound() throws Exception {
+    public void loginReturnsUnauthorizedWhenLoginAttemptedWithInvalidCredentials() throws Exception {
         LoginDTO loginDTO = new LoginDTO();
         loginDTO.setEmail("notfound@example.com");
         loginDTO.setPassword("Password@12345");
 
         when(authService.login(any(LoginDTO.class)))
-                .thenThrow(new UsernameNotFoundException("user not found"));
+                .thenThrow(new UnauthorisedLoginException("Unauthorized access. Please check credentials."));
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginDTO)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Unauthorized access. Please check the username or password"));
+                .andExpect(jsonPath("$.error").value("Unauthorized access. Please check credentials."));
+    }
+
+    @Test
+    public void refreshesTokenSucessfully() throws Exception {
+        RefreshTokenDTO refreshTokenDTO = new RefreshTokenDTO();
+        refreshTokenDTO.setRefreshToken("test-refresh-token");
+        Map<String, String> accessTokenPayload = new HashMap<>();
+        accessTokenPayload.put("accessToken", "test-access-token");
+        when(authService.refreshToken(any(String.class))).thenReturn(accessTokenPayload);
+
+        mockMvc.perform(post("/api/v1/auth/tokenRefresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(refreshTokenDTO)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").value("test-access-token"));
+    }
+
+    @Test
+    public void throwsUnauthorizedWhenTokenRefreshFailsBecauseOfClientSideIssue() throws Exception {
+        RefreshTokenDTO refreshTokenDTO = new RefreshTokenDTO();
+        refreshTokenDTO.setRefreshToken("test-refresh-token");
+        when(authService.refreshToken(any(String.class))).thenThrow(TokenRefreshClientException.class);
+        mockMvc.perform(post("/api/v1/auth/tokenRefresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(refreshTokenDTO)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    public void throwsInternalServerErrorWhenTokenRefreshFailsBecauseOfServerError() throws Exception {
+        RefreshTokenDTO refreshTokenDTO = new RefreshTokenDTO();
+        refreshTokenDTO.setRefreshToken("test-refresh-token");
+        when(authService.refreshToken(any(String.class))).thenThrow(TokenRefreshException.class);
+        mockMvc.perform(post("/api/v1/auth/tokenRefresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(refreshTokenDTO)))
+                .andExpect(status().isInternalServerError());
     }
 }

@@ -1,9 +1,6 @@
 package com.clone.airbnb.dto;
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.Data;
 
 @Data
@@ -12,6 +9,7 @@ public class LoginDTO {
     @Email(message = "Email must be a valid email address")
     private String email;
 
+    @NotEmpty(message = "Password is empty")
     @NotBlank(message = "Password is required")
     @Size(min = 12, max = 64, message = "Password must be between 8 and 64 characters")
     @Pattern(
