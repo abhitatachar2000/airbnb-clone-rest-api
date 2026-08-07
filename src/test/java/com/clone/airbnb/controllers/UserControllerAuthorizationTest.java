@@ -1,6 +1,7 @@
 package com.clone.airbnb.controllers;
 
 import com.clone.airbnb.dto.MinimalUserDTO;
+import com.clone.airbnb.dto.UpdatePasswordDTO;
 import com.clone.airbnb.dto.UpdateUsernameDTO;
 import com.clone.airbnb.entities.UserEntity;
 import com.clone.airbnb.enums.Gender;
@@ -75,7 +76,7 @@ class UserControllerAuthorizationTest extends AbstractPostgresContainerTest {
                 "user@example.com",
                 "TestPassword@123",
                 Instant.now().toString(),
-                Set.of()
+                Set.of(Roles.USER)
         );
 
         Authentication auth = new UsernamePasswordAuthenticationToken(
@@ -119,7 +120,7 @@ class UserControllerAuthorizationTest extends AbstractPostgresContainerTest {
                 "user@example.com",
                 "TestPassword@123",
                 Instant.now().toString(),
-                Set.of(Roles.USER)
+                Set.of(Roles.ADMIN)
         );
 
         user.setId(1L);
@@ -172,7 +173,7 @@ class UserControllerAuthorizationTest extends AbstractPostgresContainerTest {
                 "user@example.com",
                 "TestPassword@123",
                 Instant.now().toString(),
-                Set.of()
+                Set.of(Roles.USER)
         );
 
         Authentication auth = new UsernamePasswordAuthenticationToken(
@@ -200,7 +201,7 @@ class UserControllerAuthorizationTest extends AbstractPostgresContainerTest {
                 "user@example.com",
                 "TestPassword@123",
                 Instant.now().toString(),
-                Set.of()
+                Set.of(Roles.ADMIN)
         );
 
         Authentication auth = new UsernamePasswordAuthenticationToken(
@@ -232,7 +233,7 @@ class UserControllerAuthorizationTest extends AbstractPostgresContainerTest {
                 "user@example.com",
                 "TestPassword@123",
                 Instant.now().toString(),
-                Set.of()
+                Set.of(Roles.USER)
         );
 
         Authentication auth = new UsernamePasswordAuthenticationToken(
@@ -250,6 +251,126 @@ class UserControllerAuthorizationTest extends AbstractPostgresContainerTest {
         mockMvc.perform(patch("/api/v1/users/me/username")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updatedUsername))
+                        .with(authentication(auth)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void updatePasswordThrowsUnAuthorizedWhenUserDoesNotHaveRequiredAuthorities() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of()
+        );
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                user, null, List.of());
+
+        UpdatePasswordDTO updatePassword = new UpdatePasswordDTO();
+        updatePassword.setEmailAddress("user@example.com");
+        updatePassword.setCurrentPassword("Password@123");
+        updatePassword.setNewPassword("NewPassword@123");
+
+        mockMvc.perform(patch("/api/v1/users/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updatePassword))
+                        .with(authentication(auth)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void updatePasswordThrowsUnAuthorizedWhenUserHasIncorrectAuthorities() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of()
+        );
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                user, null, List.of(new SimpleGrantedAuthority("ROLE_DUMMY")));
+
+        UpdatePasswordDTO updatePassword = new UpdatePasswordDTO();
+        updatePassword.setEmailAddress("user@example.com");
+        updatePassword.setCurrentPassword("Password@123");
+        updatePassword.setNewPassword("NewPassword@123");
+
+        mockMvc.perform(patch("/api/v1/users/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updatePassword))
+                        .with(authentication(auth)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void updatePasswordReturnsOkForAdmin() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of(Roles.ADMIN)
+        );
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                user, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+
+        UpdatePasswordDTO updatePassword = new UpdatePasswordDTO();
+        updatePassword.setEmailAddress("user@example.com");
+        updatePassword.setCurrentPassword("TestPassword@123");
+        updatePassword.setNewPassword("NewPassword@123");
+
+        MinimalUserDTO response = new MinimalUserDTO(user.getFirstName(), user.getLastName(), user.getDateOfBirth(), user.getGender(), user.getUsername());
+
+        when(userService.updateUserPassword(updatePassword)).thenReturn(response);
+
+        mockMvc.perform(patch("/api/v1/users/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updatePassword))
+                        .with(authentication(auth)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void updatePasswordReturnsOkForUser() throws Exception {
+        UserEntity user = new UserEntity(
+                "FirstName",
+                "LastName",
+                LocalDate.of(1990, 1, 1),
+                Gender.M,
+                "user@example.com",
+                "TestPassword@123",
+                Instant.now().toString(),
+                Set.of(Roles.USER)
+        );
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                user, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+
+        UpdatePasswordDTO updatePassword = new UpdatePasswordDTO();
+        updatePassword.setEmailAddress("user@example.com");
+        updatePassword.setCurrentPassword("TestPassword@123");
+        updatePassword.setNewPassword("NewPassword@123");
+
+        MinimalUserDTO response = new MinimalUserDTO(user.getFirstName(), user.getLastName(), user.getDateOfBirth(), user.getGender(), user.getUsername());
+
+        when(userService.updateUserPassword(updatePassword)).thenReturn(response);
+
+        mockMvc.perform(patch("/api/v1/users/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updatePassword))
                         .with(authentication(auth)))
                 .andExpect(status().isOk());
     }

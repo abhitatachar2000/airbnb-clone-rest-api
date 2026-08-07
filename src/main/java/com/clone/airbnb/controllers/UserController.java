@@ -88,6 +88,7 @@ public class UserController {
     ) {
         try {
             UserEntity userEntity = (UserEntity) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            logger.info("Received request for updating passwaord for user {}", userEntity.getUsername());
             if (!userEntity.getUsername().equals(passwordUpdateDTO.getEmailAddress())) {
                 throw new CredentialsMismatchException("Could not verify user identity. Provided credentials do not match with that of the authorized user");
             }

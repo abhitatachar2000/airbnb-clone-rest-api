@@ -176,15 +176,7 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     public MinimalUserDTO updateUserPassword(UpdatePasswordDTO updatePasswordDTO) throws UnauthorisedLoginException, CredentialsUnchangedException, UserUpdateException {
         try {
             UserEntity userEntity = userRepository.findByEmail(updatePasswordDTO.getEmailAddress()).orElse(null);
-            if (userEntity == null) {
-                throw new BadCredentialsException(String.format("No user found with email %s", updatePasswordDTO.getEmailAddress()));
-            } if (!userEntity.isEnabled()) {
-                throw new DisabledException(String.format("Cannot update the credentials of the user with email %s", updatePasswordDTO.getEmailAddress()));
-            } if (!credentialsMatchService.matchCredentials(updatePasswordDTO.getCurrentPassword(), userEntity.getPassword())) {
-                throw new BadCredentialsException(String.format("Authenticating user with email %s failed. Check credentials.", updatePasswordDTO.getEmailAddress()));
-            } if (updatePasswordDTO.getCurrentPassword().equals(updatePasswordDTO.getNewPassword())) {
-                throw new CredentialsUnchangedException("Did not update password. Existing and new passwords are the same");
-            }
+            validateBeforePasswordUpdate(updatePasswordDTO, userEntity);
             userEntity.setPassword(passwordManager.encodePassword(updatePasswordDTO.getNewPassword()));
             userEntity.setUpdateVersion(userEntity.getUpdateVersion() + 1);
             UserEntity updatedUser = userRepository.save(userEntity);
@@ -197,14 +189,29 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
             );
             return minimalUser;
         } catch (DisabledException | BadCredentialsException ex) {
-            logger.error(String.format("Authentication failed when attempting to update credentials. %s", ex.getMessage()), ex);
+            logger.error("Authentication failed when attempting to update credentials. {}", ex.getMessage(), ex);
             throw new UnauthorisedLoginException(String.format("Authentication failed when attempting to update credentials. %s", ex.getMessage()), ex);
         } catch (CredentialsUnchangedException ex) {
             logger.error(ex.getMessage(), ex);
             throw ex;
         } catch (Exception ex) {
-            logger.error(String.format("Could not update email address. %s", ex.getMessage()), ex);
+            logger.error("Could not update email address. {}", ex.getMessage(), ex);
             throw new UserUpdateException(String.format("Could not update email address. %s", ex.getMessage()));
+        }
+    }
+
+    private void validateBeforePasswordUpdate(UpdatePasswordDTO updatePasswordDTO, UserEntity userEntity) {
+        if (userEntity == null) {
+            throw new BadCredentialsException(String.format("No user found with email %s", updatePasswordDTO.getEmailAddress()));
+        }
+        if (!userEntity.isEnabled()) {
+            throw new DisabledException(String.format("Cannot update the credentials of the user with email %s", updatePasswordDTO.getEmailAddress()));
+        }
+        if (!credentialsMatchService.matchCredentials(updatePasswordDTO.getCurrentPassword(), userEntity.getPassword())) {
+            throw new BadCredentialsException(String.format("Authenticating user with email %s failed. Check credentials.", updatePasswordDTO.getEmailAddress()));
+        }
+        if (updatePasswordDTO.getCurrentPassword().equals(updatePasswordDTO.getNewPassword())) {
+            throw new CredentialsUnchangedException("Did not update password. Existing and new passwords are the same");
         }
     }
 

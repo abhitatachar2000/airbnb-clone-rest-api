@@ -351,6 +351,32 @@ public class UserControllerTest {
     }
 
     @Test
+    public void updatePasswordReturnsBadRequestWhenRequestBodyHasInvalidFormattedOldPassword() throws Exception {
+        UpdatePasswordDTO updatePasswordDto = new UpdatePasswordDTO();
+        updatePasswordDto.setEmailAddress("testUser@example.com");
+        updatePasswordDto.setCurrentPassword("dummy");
+        updatePasswordDto.setNewPassword("NewPass@123");
+
+        mockMvc.perform(patch("/api/v1/users/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updatePasswordDto)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    public void updatePasswordReturnsBadRequestWhenRequestBodyHasInvalidFormattedNewPassword() throws Exception {
+        UpdatePasswordDTO updatePasswordDto = new UpdatePasswordDTO();
+        updatePasswordDto.setEmailAddress("testUser@example.com");
+        updatePasswordDto.setCurrentPassword("OldPass@123");
+        updatePasswordDto.setNewPassword("dummy");
+
+        mockMvc.perform(patch("/api/v1/users/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updatePasswordDto)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     public void updatePasswordReturnsUnauthorizedWhenSecurityContextIsMissing() throws Exception {
         SecurityContextHolder.clearContext();
 
