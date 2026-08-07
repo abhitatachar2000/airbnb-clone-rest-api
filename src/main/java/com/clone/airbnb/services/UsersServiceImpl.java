@@ -136,31 +136,39 @@ public class UsersServiceImpl implements UserServiceInterface, UserDetailsServic
     public MinimalUserDTO updateUserEmail(UpdateUsernameDTO usernameDTO) throws UnauthorisedLoginException, CredentialsUnchangedException, UserUpdateException {
         try {
             UserEntity userEntity = userRepository.findByEmail(usernameDTO.getCurrentEmailAddress()).orElse(null);
-            if (userEntity == null) {
-                throw new BadCredentialsException(String.format("No user found with email %s", usernameDTO.getCurrentEmailAddress()));
-            }
-            if (!userEntity.isEnabled()) {
-                throw new DisabledException(String.format("Cannot update the credentials of the user with email %s", usernameDTO.getCurrentEmailAddress()));
-            }
-            if (!credentialsMatchService.matchCredentials(usernameDTO.getPassword(), userEntity.getPassword())) {
-                throw new BadCredentialsException(String.format("Authenticating user with email %s failed. Check credentials.", usernameDTO.getCurrentEmailAddress()));
-            }
-            if (userEntity.getUsername().equals(usernameDTO.getNewEmailAddress())) {
-                throw new CredentialsUnchangedException("Did not update email address. Existing and new email address are the same");
-            }
+            validateBeforeUsernameUpdate(usernameDTO, userEntity);
             userEntity.setEmail(usernameDTO.getNewEmailAddress());
             userEntity.setUpdateVersion(userEntity.getUpdateVersion() + 1);
             UserEntity updatedUser = userRepository.save(userEntity);
             return new MinimalUserDTO(updatedUser.getFirstName(), updatedUser.getLastName(), updatedUser.getDateOfBirth(), updatedUser.getGender(), updatedUser.getUsername());
         } catch (DisabledException | BadCredentialsException ex) {
-            logger.error(String.format("Authentication failed when attempting to update credentials. %s", ex.getMessage()), ex);
+            logger.error("Authentication failed when attempting to update credentials. {}", ex.getMessage(), ex);
             throw new UnauthorisedLoginException(String.format("Authentication failed when attempting to update credentials. %s", ex.getMessage()), ex);
         } catch (CredentialsUnchangedException ex) {
             logger.error(ex.getMessage(), ex);
             throw ex;
         } catch (Exception ex) {
-            logger.error(String.format("Could not update email address. %s", ex.getMessage()), ex);
+            logger.error("Could not update email address. {}", ex.getMessage(), ex);
             throw new UserUpdateException(String.format("Could not update email address. %s", ex.getMessage()));
+        }
+    }
+
+    private void validateBeforeUsernameUpdate(UpdateUsernameDTO usernameDTO, UserEntity userEntity) {
+        if (userEntity == null) {
+            /*
+                This is a rare edge case (when the user is deleted from the Db directly). The user was validated at the time of the security context setting. So it is very unlikely that the user is not found.
+                If the user is not found here, then it would mean this token doesn't correspond to a real, authenticated identity anymore, hence the user should receive a 401 response.
+            */
+            throw new BadCredentialsException(String.format("No user found with email %s", usernameDTO.getCurrentEmailAddress()));
+        }
+        if (!userEntity.isEnabled()) {
+            throw new DisabledException(String.format("Cannot update the credentials of the user with email %s", usernameDTO.getCurrentEmailAddress()));
+        }
+        if (!credentialsMatchService.matchCredentials(usernameDTO.getPassword(), userEntity.getPassword())) {
+            throw new BadCredentialsException(String.format("Authenticating user with email %s failed. Check credentials.", usernameDTO.getCurrentEmailAddress()));
+        }
+        if (userEntity.getUsername().equals(usernameDTO.getNewEmailAddress())) {
+            throw new CredentialsUnchangedException("Did not update email address. Existing and new email address are the same");
         }
     }
 

@@ -143,12 +143,14 @@ public class UserControllerTest {
                 Instant.now().toString(),
                 Set.of(Roles.USER)
         );
+        user.setId(1L);
 
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities())
         );
 
         MinimalUserDTO expected = new MinimalUserDTO(user.getFirstName(), user.getLastName(), user.getDateOfBirth(), user.getGender(), user.getUsername());
+        when(userService.getUserDetails(1L)).thenReturn(expected);
 
         mockMvc.perform(get("/api/v1/users/me"))
                 .andExpect(status().isOk())
@@ -213,7 +215,7 @@ public class UserControllerTest {
     }
 
     @Test
-    public void updateUsernameReturnsUnauthorizedWhenAuthenticationFailsWithCredentialsGivenInBody() throws Exception {
+    public void updateUsernameReturnsUnauthorizedWhenTheUserIsEitherSoftOrHardDeleted() throws Exception {
         UserEntity user = new UserEntity(
                 "FirstName",
                 "LastName",

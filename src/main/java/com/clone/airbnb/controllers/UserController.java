@@ -64,6 +64,7 @@ public class UserController {
     ) {
         try {
             UserEntity authenticatedUser = (UserEntity) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            logger.info("Received request for updating username for user {}. The new username given is {}", authenticatedUser.getUsername(), updateUsernameDTO.getNewEmailAddress());
             if (!authenticatedUser.getUsername().equals(updateUsernameDTO.getCurrentEmailAddress())) {
                 throw new CredentialsMismatchException("Could not verify user identity. Provided credentials do not match with that of the authorized user");
             }
