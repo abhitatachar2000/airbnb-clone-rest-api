@@ -4,3 +4,8 @@ spring:
     enabled: true
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
+# application-test.yaml
+
+#overriding the value for test purposes
+security:
+  jwtSecretKey: ${ABNB_JWT_SECRET:test-only-jwt-secret-key-not-for-production-use-1234567890019234}
