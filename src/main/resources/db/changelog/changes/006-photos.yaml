@@ -1,0 +1,31 @@
+databaseChangeLog:
+  - changeSet:
+      id: 006-create-photos-table
+      author: abhishektatachar@gmail.com
+      changes:
+        - sql:
+            splitStatements: true
+            stripComments: true
+            sql: |
+              CREATE TABLE photos (
+                  photo_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+                  listing_id UUID NOT NULL,
+
+                  room_type_id UUID,
+
+                  category VARCHAR(50) NOT NULL,
+
+                  CONSTRAINT fk_photos_listing
+                    FOREIGN KEY (listing_id)
+                    REFERENCES listing(listing_id)
+                    ON DELETE CASCADE,
+
+                  CONSTRAINT fk_photos_room_type
+                    FOREIGN KEY (room_type_id)
+                    REFERENCES room_types(room_type_id)
+                    ON DELETE CASCADE,
+
+                  CONSTRAINT chk_photos_category
+                    CHECK (length(trim(category)) > 0)
+              );
