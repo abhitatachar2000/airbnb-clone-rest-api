@@ -1,0 +1,49 @@
+databaseChangeLog:
+
+  - changeSet:
+      id: 002-create-listing-table
+      author: abhishektatachar@gmail.com
+      changes:
+        - sql:
+            splitStatements: true
+            stripComments: true
+            sql: |
+              CREATE TABLE listing (
+                  listing_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+                  host_id UUID NOT NULL,
+
+                  property_name VARCHAR(150) NOT NULL,
+                  property_type VARCHAR(50) NOT NULL,
+                  listing_type VARCHAR(50) NOT NULL,
+
+                  address VARCHAR(255) NOT NULL,
+                  city VARCHAR(100) NOT NULL,
+                  country VARCHAR(100) NOT NULL,
+
+                  map_link TEXT,
+
+                  amenities TEXT,
+
+                  CONSTRAINT chk_listing_property_type
+                    CHECK (
+                      property_type IN ('HOTEL', 'RESIDENTIAL')
+                    ),
+
+                  CONSTRAINT chk_listing_listing_type
+                    CHECK (
+                      listing_type IN ('SINGLE_UNIT', 'MULTI_UNIT')
+                    ),
+
+                  CONSTRAINT chk_listing_property_name
+                    CHECK (length(trim(property_name)) > 0),
+
+                  CONSTRAINT chk_listing_address
+                    CHECK (length(trim(address)) > 0),
+
+                  CONSTRAINT chk_listing_city
+                    CHECK (length(trim(city)) > 0),
+
+                  CONSTRAINT chk_listing_country
+                    CHECK (length(trim(country)) > 0)
+              );

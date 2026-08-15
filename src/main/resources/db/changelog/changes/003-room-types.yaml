@@ -1,0 +1,40 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-create-room-types-table
+      author: abhishektatachar@gmail.com
+      changes:
+        - sql:
+            splitStatements: true
+            stripComments: true
+            sql: |
+              CREATE TABLE room_types (
+                  room_type_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+                  listing_id UUID NOT NULL,
+
+                  type_name VARCHAR(100) NOT NULL,
+
+                  base_price NUMERIC(12, 2) NOT NULL,
+                  capacity INTEGER NOT NULL,
+                  quantity INTEGER NOT NULL,
+
+                  CONSTRAINT fk_room_types_listing
+                    FOREIGN KEY (listing_id)
+                    REFERENCES listing(listing_id)
+                    ON DELETE CASCADE,
+
+                  CONSTRAINT uq_room_types_listing_name
+                    UNIQUE (listing_id, type_name),
+
+                  CONSTRAINT chk_room_types_type_name
+                    CHECK (length(trim(type_name)) > 0),
+
+                  CONSTRAINT chk_room_types_base_price
+                    CHECK (base_price >= 0),
+
+                  CONSTRAINT chk_room_types_capacity
+                    CHECK (capacity > 0),
+
+                  CONSTRAINT chk_room_types_quantity
+                    CHECK (quantity >= 0)
+              );
